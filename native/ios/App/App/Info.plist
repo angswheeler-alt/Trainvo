@@ -55,7 +55,7 @@
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Trainvo saves your finished workouts to Apple Health as Strength Training, so they count in your activity history.</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Trainvo only saves workouts to Apple Health. It doesn't read your health data.</string>
+	<string>If you turn it on, Trainvo reads your daily steps and body weight so you and your trainer can see them. It doesn't read anything else.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UIViewControllerBasedStatusBarAppearance</key>

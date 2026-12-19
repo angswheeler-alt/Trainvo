@@ -1,6 +1,7 @@
 import SwiftUI
 import Capacitor
 import HealthKit
+import StoreKit
 
 public struct CapacitorView: UIViewControllerRepresentable {
     public func makeUIViewController(context: Context) -> CAPBridgeViewController {
@@ -17,8 +18,9 @@ class TrainvoBridgeViewController: CAPBridgeViewController {
     }
 }
 
-/// Saves a person's own finished Trainvo workouts to Apple Health as Strength Training.
-/// Trainvo only writes workouts. It never reads anything from Health.
+/// Saves a person's own finished Trainvo workouts to Apple Health as Strength Training,
+/// and, only when the person turns it on, reads their daily steps and body weight.
+/// Also asks iOS to show the App Store rating prompt (iOS decides if and when it appears).
 @objc(TrainvoHealthPlugin)
 public class TrainvoHealthPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "TrainvoHealthPlugin"
@@ -26,8 +28,15 @@ public class TrainvoHealthPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "isAvailable", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestAccess", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "saveWorkout", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "saveWorkout", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestReadAccess", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "readSteps", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "readWeights", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestReview", returnType: CAPPluginReturnPromise)
     ]
+
+    private let stepType = HKQuantityType.quantityType(forIdentifier: .stepCount)!
+    private let weightType = HKQuantityType.quantityType(forIdentifier: .bodyMass)!
 
     private let store = HKHealthStore()
 
@@ -44,6 +53,77 @@ public class TrainvoHealthPlugin: CAPPlugin, CAPBridgedPlugin {
         store.requestAuthorization(toShare: [workout], read: nil) { [weak self] _, _ in
             let status = self?.store.authorizationStatus(for: workout)
             call.resolve(["granted": status == .sharingAuthorized])
+        }
+    }
+
+    /// Asks to read steps and body weight. iOS never says whether reading was allowed,
+    /// so this only reports that the prompt finished.
+    @objc func requestReadAccess(_ call: CAPPluginCall) {
+        guard HKHealthStore.isHealthDataAvailable() else {
+            call.resolve(["done": false])
+            return
+        }
+        store.requestAuthorization(toShare: nil, read: [stepType, weightType]) { ok, _ in
+            call.resolve(["done": ok])
+        }
+    }
+
+    /// Daily step totals for the last `days` days (default 7), as [{day: "YYYY-MM-DD", steps: n}].
+    @objc func readSteps(_ call: CAPPluginCall) {
+        guard HKHealthStore.isHealthDataAvailable() else { call.resolve(["days": []]); return }
+        let days = max(1, min(60, call.getInt("days") ?? 7))
+        let cal = Calendar.current
+        let end = Date()
+        let start = cal.date(byAdding: .day, value: -(days - 1), to: cal.startOfDay(for: end))!
+        let pred = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+        let q = HKStatisticsCollectionQuery(quantityType: stepType, quantitySamplePredicate: pred,
+                                            options: .cumulativeSum, anchorDate: start,
+                                            intervalComponents: DateComponents(day: 1))
+        q.initialResultsHandler = { _, results, error in
+            guard let results = results else {
+                call.resolve(["days": []])
+                return
+            }
+            let f = DateFormatter()
+            f.calendar = cal
+            f.locale = Locale(identifier: "en_US_POSIX")
+            f.dateFormat = "yyyy-MM-dd"
+            var out: [[String: Any]] = []
+            results.enumerateStatistics(from: start, to: end) { stat, _ in
+                let n = stat.sumQuantity()?.doubleValue(for: .count()) ?? 0
+                if n > 0 { out.append(["day": f.string(from: stat.startDate), "steps": Int(n.rounded())]) }
+            }
+            call.resolve(["days": out])
+        }
+        store.execute(q)
+    }
+
+    /// Body weight readings from the last `days` days (default 30), newest first,
+    /// as [{at: ms, kg: n, lb: n}].
+    @objc func readWeights(_ call: CAPPluginCall) {
+        guard HKHealthStore.isHealthDataAvailable() else { call.resolve(["weights": []]); return }
+        let days = max(1, min(365, call.getInt("days") ?? 30))
+        let start = Date().addingTimeInterval(-Double(days) * 86400)
+        let pred = HKQuery.predicateForSamples(withStart: start, end: Date(), options: [])
+        let sort = NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)
+        let q = HKSampleQuery(sampleType: weightType, predicate: pred, limit: 60, sortDescriptors: [sort]) { _, samples, _ in
+            let out: [[String: Any]] = (samples as? [HKQuantitySample] ?? []).map { s in
+                ["at": s.startDate.timeIntervalSince1970 * 1000,
+                 "kg": s.quantity.doubleValue(for: .gramUnit(with: .kilo)),
+                 "lb": s.quantity.doubleValue(for: .pound())]
+            }
+            call.resolve(["weights": out])
+        }
+        store.execute(q)
+    }
+
+    @objc func requestReview(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if let scene = UIApplication.shared.connectedScenes
+                .first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene {
+                SKStoreReviewController.requestReview(in: scene)
+            }
+            call.resolve()
         }
     }
 
