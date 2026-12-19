@@ -9,6 +9,7 @@
     "open": "npx cap open ios"
   },
   "dependencies": {
+    "@capacitor-community/speech-recognition": "^9.0.0",
     "@capacitor/app": "^9.0.2",
     "@capacitor/barcode-scanner": "^4.0.1",
     "@capacitor/core": "^9.2.0",

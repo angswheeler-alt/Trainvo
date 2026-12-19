@@ -48,6 +48,10 @@
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Trainvo uses the camera to scan barcodes on food packages so you can log what you eat. Pictures are never saved or sent.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Trainvo uses the microphone so you can log food by saying what you ate.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Trainvo turns what you say into text to find the foods you ate. Only the text is used.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Trainvo saves your finished workouts to Apple Health as Strength Training, so they count in your activity history.</string>
 	<key>NSHealthShareUsageDescription</key>
