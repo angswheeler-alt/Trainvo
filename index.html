@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Trainvo</title>
-<meta name="trainvo-version" content="2026-12-19.15">
+<meta name="trainvo-version" content="2026-12-19.16">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1a32c9">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -1149,7 +1149,7 @@ const STICK = (() => {
     row: { kf: [
       { hip: [86, HS + 8], t: 110, feet: F, hands: 'hang' },
       { hip: [86, HS + 8], t: 110, feet: F, hands: [[120, 132]], elbow: 1 }],
-      prop: 'db1' },
+      prop: 'bar' },
     pulldown: { kf: [
       { hip: [88, 146], t: 188, feet: [[132, G - 2], [136, G - 2]], knee: 1, hands: [[96, 48]], elbow: -1 },
       { hip: [88, 146], t: 194, feet: [[132, G - 2], [136, G - 2]], knee: 1, hands: [[100, 100]], elbow: -1 }],
@@ -1238,12 +1238,10 @@ const STICK = (() => {
 })();
 
 // Which stick figure fits an exercise (first match wins). null = no figure yet.
-const FIGRULES=[['lunge',/lunge|split squat|step-?up|step-?down/],['pushup',/push-?up/],['pulldown',/pull-?down/,/straight arm/],['thrust',/hip thrust|glute bridge|frog pump|\bbridge/],['crunch',/crunch|sit-?up|v-up/],
-  ['curl',/curl/,/leg curl|wrist curl|nordic|ham curl/],['row',/\brow\b/,/upright row|rowing machine|inverted row/],['press',/overhead press|shoulder press|military|push press|z press|arnold|landmine press/],
-  ['bench',/bench press|chest press|floor press|dumbbell press|db press|incline .*press|decline .*press|jm press|machine press/],
-  ['hinge',/deadlift|rdl|good morning|swing|rack pull|back extension|hip extension|hyperextension/,/standing hip/],['squat',/squat|leg press|thruster|wall ball|sit-to-stand/,/split squat|jump|calf/],
-  ['walk',/walk|jog|run\b|treadmill|hiking|stair climber|elliptical/,/lunge|farmer|carry|lateral walk|tandem|banded/]];
-function figOf(name){const n=String(name||'').toLowerCase();for(const [k,re,no] of FIGRULES)if(re.test(n)&&!(no&&no.test(n)))return k;return null}
+// Each animation is shown only on the exercise it was drawn for.
+const FIGMAP={'goblet squat':'squat','romanian deadlift':'hinge','split squat':'lunge','push-up':'pushup','barbell bench press':'bench','overhead press':'press','barbell row':'row','lat pulldown':'pulldown','db curl':'curl','hip thrust':'thrust','crunch':'crunch','treadmill walk':'walk',
+  'bench press':'bench','flat bench press':'bench','rdl':'hinge','pushup':'pushup','push up':'pushup','lat pull down':'pulldown','dumbbell curl':'curl','db bicep curl':'curl','dumbbell bicep curl':'curl','bent over row':'row','bent-over row':'row','barbell bent over row':'row','military press':'press','barbell overhead press':'press','barbell hip thrust':'thrust','dumbbell goblet squat':'squat','db split squat':'lunge'};
+function figOf(name){return FIGMAP[String(name||'').trim().toLowerCase()]||null}
 let figStops=[];
 function mountFigs(){figStops.forEach(f=>f());figStops=[];document.querySelectorAll('[data-fig]').forEach(el=>{figStops.push(STICK.play(el,el.dataset.fig,{label:el.dataset.lab||''}))})}
 const figBox=(name,cls)=>{const k=figOf(name);return k?`<div class="${cls||'fig'}" data-fig="${k}" data-lab="${esc(name)} demo" aria-hidden="${cls==='figs'?'true':'false'}"></div>`:''};
