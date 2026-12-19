@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Trainvo</title>
-<meta name="trainvo-version" content="2026-12-19.7">
+<meta name="trainvo-version" content="2026-12-19.8">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1a32c9">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -63,6 +63,11 @@ img.loading{background:var(--fld);min-height:80px}.phbig img{width:100%;border-r
 .attr{display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:none;border:0;border-top:1px solid var(--line);padding:10px 0;font:inherit;color:var(--ink);cursor:pointer}.attr .ci{flex:1;display:flex;flex-direction:column}.attr small{color:var(--mute)}
 .qrbox{max-width:260px;margin:8px auto 0;background:#fff;padding:10px;border-radius:14px}.qrbox svg{width:100%;height:auto;display:block}
 .demobar{position:sticky;top:0;z-index:50;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#111;color:#fff;padding:8px 16px}.demobar span{flex:1 1 200px;font-size:14px}.demobar .btn{min-height:36px}.demobar .btn:not(.pri){color:#111;background:#fff}
+.ptime{display:block;margin:6px 0 4px;font-weight:600}.ptime input{margin-top:4px;max-width:200px}
+.opt{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:12px}.opt .tag.on{background:var(--acc);color:#fff}
+.rstats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}.rstats div{background:var(--soft);border-radius:10px;padding:10px 12px}.rstats b{display:block;font:700 30px/1.1 'Barlow Condensed',Inter,sans-serif}.rstats span{font-size:13px;color:var(--mute)}
+.rlist div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}.rlist b{text-align:end}.rlist em{font-style:normal;color:var(--ok,#1a8f4a);font-size:13px}.rlist em.mute{color:var(--mute)}
+@media(min-width:600px){.rstats{grid-template-columns:repeat(4,1fr)}}
 .demotry{margin-top:16px;border-top:1px solid var(--line);padding-top:14px;text-align:center}.demotry p{margin:0 0 8px;font-size:15px}
 .welcome{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--soft);border-radius:14px;padding:12px 14px;margin:10px 0}.welcome p{flex:1 1 220px;margin:0;font-size:15px}.welcome b{display:block}
 .guide h4{font-size:22px;margin:0}.guide details{background:var(--fld);border-radius:12px;margin:8px 0;padding:0 14px}.guide summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:600;list-style:none}.guide summary::-webkit-details-marker{display:none}.guide summary::after{content:"+";margin-inline-start:auto;font-size:22px;color:var(--mute)}.guide details[open] summary::after{content:"\2212"}
@@ -620,13 +625,13 @@ function weekTab(c){const w=wk0(),tk=dkey(Date.now());
     <button class="addp" data-a="planAdd" data-k="${k}" aria-label="Add a workout for anytime this week">+</button></div></div>`})()}
   ${weekDays(w).map((ms,i)=>{const k=dkey(ms),items=planOf(c,k);
     return`<div class="wd${k===tk?' today':''}"><div class="wdh"><b>${DN[i]}</b><span>${esc(fShort(ms))}</span></div><div class="wdi">
-    ${items.map(it=>{const f=findDay(c,it.pid,it.did),st=itemState(c,k,it);return`<button class="pchip ${it.mode} ${st}" data-a="planItem" data-k="${k}" data-id="${esc(it.id)}">${st==='done'?'✓ ':''}${esc(f?f.d.name:'Removed workout')}<small>${it.mode==='solo'?'On their own':'With you'}${st==='missed'?' · missed':''}</small></button>`}).join('')}
+    ${byTime(items).map(it=>{const f=findDay(c,it.pid,it.did),st=itemState(c,k,it);return`<button class="pchip ${it.mode} ${st}" data-a="planItem" data-k="${k}" data-id="${esc(it.id)}">${st==='done'?'✓ ':''}${esc(f?f.d.name:'Removed workout')}<small>${it.mode==='solo'?'On their own':'With you'}${it.at?' · '+fClock(it.at):''}${st==='missed'?' · missed':''}</small></button>`}).join('')}
     <button class="addp" data-a="planAdd" data-k="${k}" aria-label="Add a workout on ${DN[i]}">+</button></div></div>`}).join('')}`}
 function weekAll(){const w=wk0(),tk=dkey(Date.now());const cs=sorted();let any=false;
   const html=weekDays(w).map((ms,i)=>{const k=dkey(ms);const rows=[];cs.forEach(c=>planOf(c,k).forEach(it=>{const f=findDay(c,it.pid,it.did);rows.push({c,it,f,st:itemState(c,k,it)})}));if(rows.length)any=true;
-    rows.sort((a,b)=>(a.it.mode===b.it.mode?0:a.it.mode==='trainer'?-1:1));
+    rows.sort((a,b)=>(a.it.mode===b.it.mode?((a.it.at||'99')<(b.it.at||'99')?-1:(a.it.at||'99')>(b.it.at||'99')?1:0):a.it.mode==='trainer'?-1:1));
     return`<div class="wd${k===tk?' today':''}"><div class="wdh"><b>${DN[i]}</b><span>${esc(fShort(ms))}</span></div><div class="wdi col">
-    ${rows.map(r=>`<button class="srow ${r.it.mode} ${r.st}" data-a="openWeek" data-id="${esc(r.c.id)}"><b>${r.st==='done'?'✓ ':''}${esc(r.c.name)}</b><span>${esc(r.f?r.f.d.name:'Workout')} · ${r.it.mode==='solo'?'on their own':'with you'}${r.st==='missed'?' · missed':''}</span></button>`).join('')||'<span class="mute" style="font-size:14px;padding:6px 0">Nothing planned</span>'}</div></div>`}).join('');
+    ${rows.map(r=>`<button class="srow ${r.it.mode} ${r.st}" data-a="openWeek" data-id="${esc(r.c.id)}"><b>${r.st==='done'?'✓ ':''}${esc(r.c.name)}</b><span>${esc(r.f?r.f.d.name:'Workout')} · ${r.it.mode==='solo'?'on their own':'with you'}${r.it.at?' · '+fClock(r.it.at):''}${r.st==='missed'?' · missed':''}</span></button>`).join('')||'<span class="mute" style="font-size:14px;padding:6px 0">Nothing planned</span>'}</div></div>`}).join('');
   const ak=wkKey(w);const arows=[];cs.forEach(c=>planOf(c,ak).forEach(it=>{const f=findDay(c,it.pid,it.did);arows.push({c,it,f,st:itemState(c,ak,it)})}));if(arows.length)any=true;
   const ahtml=arows.length?`<div class="wd any"><div class="wdh"><b>Any day</b><span>this week</span></div><div class="wdi col">${arows.map(r=>`<button class="srow solo ${r.st}" data-a="openWeek" data-id="${esc(r.c.id)}"><b>${r.st==='done'?'✓ ':''}${esc(r.c.name)}</b><span>${esc(r.f?r.f.d.name:'Workout')} · on their own, any day${r.st==='missed'?' · missed':''}</span></button>`).join('')}</div></div>`:'';
   return`<div class="row" style="margin:12px 0 8px">${wkNav()}</div>${ahtml}${any?'':'<p class="note">Nothing planned this week. Open a client, go to their <b>Week</b> tab and tap + on a day.</p>'}${html}`}
@@ -728,7 +733,7 @@ function cProgress(c){const ss=Object.values(S.sessions).filter(s=>s.status==='d
     <p class="note" style="margin:2px 0 0">${g.bestSet&&g.best?`Best set ${esc(setText(g.bestSet,'reps'))}`:'Longest hold'}${g.e1?` · est. max ${Math.round(g.e1)} lb`:''}</p></article>`}).join('')}</div></section>`}
 function cWeek(c){const now=Date.now(),tk=dkey(now);const w=S.cwk||(S.cwk=xWeek(now));const me=!!c.self;const sel=S.cday&&xWeek(keyMs(S.cday))===w?S.cday:(xWeek(now)===w?tk:dkey(w));
   const tn=c.trainer?esc(c.trainer.split(' ')[0]):'your trainer';
-  const row=(k,it,anyday)=>{if(it.mode!=='solo'&&!me)return`<div class="crow trainer"><span>Session with ${tn}<small>${tn==='your trainer'?'Your trainer':tn} will run this one with you</small></span></div>`;
+  const row=(k,it,anyday)=>{if(it.mode!=='solo'&&!me)return`<div class="crow trainer"><span>Session with ${tn}${it.at?' at '+fClock(it.at):''}<small>${tn==='your trainer'?'Your trainer':tn} will run this one with you</small></span></div>`;
     const f=findDay(c,it.pid,it.did);if(!f)return'';const st=itemState(c,k,it);
     return`<div class="crow ${st}"><span>${st==='done'?'✓ ':''}${esc(f.d.name)}<small>${anyday?'Any day this week':me?'Planned':'On your own'}${st==='missed'?' · missed':''} · ${f.d.exercises.length} exercises</small></span>${st==='done'?'<span class="tag">Done</span>':`<button class="btn sm pri" data-a="start" data-p="${esc(f.p.id)}" data-d="${esc(f.d.id)}">Start</button>`}</div>`};
   const cells=weekDays(w).map((ms,i)=>{const k=dkey(ms),items=planOf(c,k);const sts=items.map(it=>it.mode==='solo'?itemState(c,k,it):'t');
@@ -748,7 +753,7 @@ function chome(){if(S.needPinSetup)return cPinV();const c=cur();if(!c)return hom
   const days=(c.programs||[]).flatMap(p=>p.days.map(d=>({p,d})));
   return`<header class="top"><div class="wrap"><h1>Hi ${esc((c.name||'').split(' ')[0])}</h1><span class="sync mute" style="font-size:13px"></span><button class="btn sm" data-a="cMenu">Options</button></div></header>
   <main class="wrap"><nav class="tabs ctabs">${[['train','Training'],...(nutriOff(c)?[]:[['food','Nutrition']]),['me','Progress'],['msgs','Messages']].map(([k,l])=>{const um=k==='msgs'&&S.ctab!=='msgs'?unread(c.id)+formDue(c).length:0;return`<button class="${((S.ctab==='food'&&nutriOff(c))?'train':(S.ctab||'train'))===k?'on':''}" data-a="cTab" data-k="${k}">${l}${um?` <span class="dot">${um}</span>`:''}</button>`}).join('')}</nav>${liveBanner()}${!ls.get('trainvo.welcome.client')&&!ls.get('trainvo.preview')?`<div class="welcome"><p><b>Welcome to Trainvo</b>See your plan, log workouts on your own and track your progress. Here's a 1-minute guide.</p><div class="row"><button class="btn sm pri" data-a="welcomeGo" data-k="client">Show me</button><button class="btn sm" data-a="welcomeX" data-k="client">Got it</button></div></div>`:''}${(S.ctab||'train')==='train'?nativeWelcome('client'):''}
-  ${S.ctab==='msgs'?thread(c)+'</main>':S.ctab==='food'&&!nutriOff(c)?nutriClient(c)+'</main>':S.ctab==='me'?msStrip(c.id)+cProgress(c)+bodyView(c,true)+photosView(c)+'</main>':`${formsCard(c)}${habitsToday(c)}${(()=>{const p=pkgInfo(c);return p?`<p class="note" style="margin:10px 0 0"><b>${Math.max(0,p.left)}</b> of ${p.bought} sessions left in your package.</p>`:''})()}${cWeek(c)}
+  ${S.ctab==='msgs'?thread(c)+'</main>':S.ctab==='food'&&!nutriOff(c)?nutriClient(c)+'</main>':S.ctab==='me'?repBtn(c,true)+msStrip(c.id)+cProgress(c)+bodyView(c,true)+photosView(c)+'</main>':`${formsCard(c)}${habitsToday(c)}${(()=>{const p=pkgInfo(c);return p?`<p class="note" style="margin:10px 0 0"><b>${Math.max(0,p.left)}</b> of ${p.bought} sessions left in your package.</p>`:''})()}${cWeek(c)}
   <h3 style="font-size:26px;margin:20px 0 4px">All your workouts</h3><p class="note">From ${c.trainer?esc(c.trainer):'your trainer'}. Changes they make show up here.</p>
   <div class="days">${days.map(({p,d})=>{const l=mine.find(x=>x.did===d.id);return`<article class="day"><div class="dh"><h4>${esc(d.name)}</h4><span>${d.exercises.length} exercises${l?' · last done '+esc(fShort(l.start)):''}</span></div>
   ${(d.warmup||[]).length?`<p class="note">Warm-up: ${esc(d.warmup.map(w=>w.name).join(', '))}</p>`:''}<ol>${d.exercises.map((e,k)=>`<li><button class="exlink" data-a="howDay" data-p="${esc(p.id)}" data-d="${esc(d.id)}" data-i="${k}">${esc(e.name)}</button><span>${esc(exSum(e))}</span></li>`).join('')}</ol>
@@ -830,7 +835,7 @@ function client(){
   const c=cur();if(!c){S.view='home';return home()}
   const ds=doneSessions(c.id),now=new Date(),mo=ds.filter(s=>{const d=new Date(s.start);return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()}).length;
   const um=c.self?0:unread(c.id);const tabs=[['program','Program'],['week','Week'],...(c.self?[]:[['msgs','Messages']]),['history','History'],['progress','Progress'],['body','Body'],['food','Nutrition']].map(([k,l])=>`<button class="${S.tab===k?'on':''}" data-a="tab" data-k="${k}">${l}${k==='msgs'&&um&&S.tab!=='msgs'?` <span class="dot">${um}</span>`:''}</button>`).join('');
-  const body=S.tab==='history'?history(c):S.tab==='progress'?msStrip(c.id)+progress(c):S.tab==='week'?(c.self?'':habitsTrainer(c))+weekTab(c):S.tab==='msgs'&&!c.self?thread(c):S.tab==='body'?bodyView(c,false)+(c.self?'':photosView(c)):S.tab==='food'?nutriTrainer(c):(c.self?'':pkgCard(c))+program(c);
+  const body=S.tab==='history'?history(c):S.tab==='progress'?(c.self?'':repBtn(c,false))+msStrip(c.id)+progress(c):S.tab==='week'?(c.self?'':habitsTrainer(c))+weekTab(c):S.tab==='msgs'&&!c.self?thread(c):S.tab==='body'?bodyView(c,false)+(c.self?'':photosView(c)):S.tab==='food'?nutriTrainer(c):(c.self?'':pkgCard(c))+program(c);
   return`<header class="top"><div class="wrap"><button class="ghost" data-a="${c.self?'meBack':'home'}" aria-label="Back">‹ ${c.self?'Me':'Clients'}</button><span style="flex:1"></span><span class="sync mute" style="font-size:13px"></span>${c.self?'':'<button class="btn sm" data-a="tSend">Client access</button>'}${S.dl?'<button class="btn sm" data-a="xlClient">Excel</button>':''}<button class="btn sm" data-a="editClient">Edit</button></div></header>
   <section class="hero"><div class="wrap"><h2>${esc(c.name)}</h2>${c.goal?`<p class="goal">${esc(c.goal)}</p>`:''}${c.notes?`<p class="note">${esc(c.notes)}</p>`:''}
   <div class="stats"><div><b>${ds.length}</b><span>Sessions</span></div><div><b>${mo}</b><span>This month</span></div><div><b>${ds[0]?esc(fShort(ds[0].start)):'–'}</b><span>Last trained</span></div></div>
@@ -947,7 +952,8 @@ addEventListener('resize',()=>tabHints());
 function go(v,extra){Object.assign(S,extra||{});S.view=v;render();scrollTo(0,0)}
 
 /* ---------- sheets ---------- */
-const GUIDE={trainer:[
+const GUIDE={trainer:[['Add clients with your QR code','<p>Tap your initials, then <b>My QR code</b>. Turn it on and show or print the code. A client scans it, types their name, sets a PIN and they are your client. New joins show in <b>Needs attention</b> so you can give them a program.</p>'],
+['Calendar sync and monthly reports','<p>Both are off until you turn them on under your initials, then <b>Extras</b>.</p><p><b>Calendar sync</b> puts your "With you" sessions in Apple, Google or Outlook calendar. Tap a planned session in a client\'s Week tab to give it a time.</p><p><b>Monthly reports</b> adds a report button to each client\'s Progress tab. Share it as an image or copy it as text. Clients see their own report too.</p>'],
 ['Get started in 2 minutes',`<ol><li>Tap <b>+ Client</b> and type their first and last name. Goal and notes are optional and stay private to you.</li><li>On their profile, tap <b>Paste workout</b> and paste the program from your notes, a text or a doc. Each day becomes a workout you can start.</li><li>Tap <b>Start workout</b> on a day when the session begins.</li></ol><p>Want to look around first? On an empty Clients list, tap <b>Load a sample client</b>.</p>`],
 ['Pasting a program',`<p>Trainvo reads normal workout notes. Put each day's name on its own line, then one exercise per line:</p><p><code>Push · Mon</code><br><code>Bench Press: 3x8, 135 lb</code><br><code>Lateral Raises: 3x12</code><br><code>Plank: 3x30s</code></p><ul><li>A line starting with <b>Warmup</b> or <b>Cooldown</b> becomes a checklist, not logged sets.</li><li><b>or</b> adds a backup exercise you can swap to in one tap, like <code>Hack Squat (or Leg Press)</code>.</li><li><b>each</b> means per side. <b>30s</b> or <b>1 min</b> makes it a timed set.</li></ul><p>You'll see a preview before anything saves, and you can fix any day later with <b>Edit</b>.</p>`],
 ['Running a session',`<ul><li>The big clock counts up from when you start. Your work saves as you go, even if you close the app.</li><li>Type the weight and reps, then tap the <b>✓</b> to log the set. Grey numbers are the plan or last time's numbers. Tap ✓ to accept them as they are.</li><li><b>Rest timer</b> at the top starts a countdown every time you log a set.</li><li><b>Swap</b> changes an exercise (backups first), <b>×</b> removes it and <b>↑</b> moves it up.</li><li><b>+ Set</b> and <b>− Set</b> change the number of sets. <b>Make it timed</b> turns it into a countdown.</li><li><b>How to</b> shows form cues you can show your client.</li><li><b>Switch</b> in the top corner changes to a different day mid-session.</li><li>Tap <b>Finish workout</b> at the bottom. You get a summary and a recap you can copy and text to your client.</li></ul>`],
@@ -1385,6 +1391,83 @@ function voiceSheet(){const V=S.vl;const T=tgt(cur());
   <p class="note">Estimates from typical values. Check labels for exact numbers.</p>
   <div class="row end" style="margin-top:12px"><button type="button" class="btn" data-a="vlRedo">Start over</button><button class="btn pri"${V.rows.some(r=>r.cands[r.ci])?'':' disabled'}>Add all</button></div></form>`,true)}
 
+/* ---------- plan times, calendar sync, monthly reports ---------- */
+const fClock=hm=>{if(!hm||!/^\d{2}:\d{2}$/.test(hm))return'';let[h,m]=hm.split(':').map(Number);const ap=h<12?'AM':'PM';h=h%12||12;return`${h}:${String(m).padStart(2,'0')} ${ap}`};
+const byTime=a=>a.slice().sort((x,y)=>(x.at||'99')<(y.at||'99')?-1:(x.at||'99')>(y.at||'99')?1:0);
+const tset=()=>(S.tset&&S.tset.settings)||{};
+const calUrl=()=>S.tset&&S.tset.cal?`${SB_URL}/functions/v1/calendar/${S.tset.cal}.ics`:'';
+function optSheet(){const on=!!(S.tset&&S.tset.cal&&tset().cal),rep=!!tset().reports,u=calUrl();
+  sheet(`<h3>Extras</h3><p class="note">Optional features. Both start off, so turn on only what you want.</p>
+  <section class="opt"><div class="row"><b style="flex:1">Calendar sync</b><span class="tag${on?' on':''}">${on?'On':'Off'}</span></div>
+  <p class="note">Your "With you" sessions show up in Apple Calendar, Google Calendar or Outlook. Give a session a time in the Week tab and it shows at that time, otherwise it shows as an all-day event. Calendars check for changes about every hour.</p>
+  ${on?`<input readonly value="${esc(u)}" aria-label="Calendar link" onclick="this.select()" style="font-size:13px">
+  <div class="pick" style="margin-top:8px"><a class="pickl" href="${esc(u.replace(/^https:/,'webcal:'))}">Add to iPhone or Mac calendar<small>Opens Calendar and asks to subscribe</small></a><button type="button" data-a="calCopy">Copy link<small>Google Calendar on a computer: Other calendars, +, From URL, paste</small></button><button type="button" data-a="calReset">Make a new link<small>The old link stops working. Use this if you shared it by mistake</small></button><button type="button" data-a="calOff">Turn off calendar sync</button></div>
+  <p class="note">Keep this link private. Anyone with it can see client names and session times.</p>`:`<button class="btn pri" data-a="calOn">Turn on calendar sync</button>`}</section>
+  <section class="opt"><div class="row"><b style="flex:1">Monthly progress reports</b><span class="tag${rep?' on':''}">${rep?'On':'Off'}</span></div>
+  <p class="note">A one-page summary for each client every month: workouts, strength gains, body weight, habits, check-ins and photos. Open it from a client's Progress tab and share it as an image. When it's on, clients can see their own report too.</p>
+  <button class="btn${rep?'':' pri'}" data-a="repTog">${rep?'Turn off reports':'Turn on reports'}</button></section>
+  <div class="row end" style="margin-top:14px"><button class="btn" data-a="mClose">Done</button></div>`)}
+async function setTset(patch){if(S.demo){S.tset={...(S.tset||{}),settings:{...tset(),...patch}};return true}
+  const next={...tset(),...patch};const r=await sb.from('trainers').update({settings:next}).eq('id',S.uid);if(r.error){toast("Couldn't save. Check your connection");return false}
+  S.tset={...(S.tset||{}),settings:next};ls.set('trainvo.tset.'+S.uid,S.tset);return true}
+async function calSet(on,reset){if(S.demo){toast('Calendar sync is ready once you create an account');return}
+  const r=await sb.rpc('set_cal_token',{p_on:on,p_reset:!!reset});if(r.error||!r.data||r.data.error){toast("Couldn't change it. Check your connection");return}
+  S.tset={...(S.tset||{}),cal:r.data.token,settings:{...tset(),cal:on}};ls.set('trainvo.tset.'+S.uid,S.tset);optSheet()}
+const ymOf=ms=>{const d=new Date(ms);return d.getFullYear()*12+d.getMonth()};
+const ymStart=ym=>new Date(Math.floor(ym/12),ym%12,1).getTime();
+const ymName=ym=>new Date(ymStart(ym)).toLocaleDateString(undefined,{month:'long',year:'numeric'});
+function monthReport(c,ym){const a=ymStart(ym),b=ymStart(ym+1);const all=doneSessions(c.id).slice().reverse();const ss=all.filter(s=>s.start>=a&&s.start<b);const u=wUnit(c);
+  let sets=0,vol=0,mins=0;ss.forEach(s=>{mins+=Math.max(0,((s.end||s.start)-s.start)/6e4);s.exercises.forEach(e=>e.sets.forEach(x=>{if(work(x)){sets++;if(e.type!=='time')vol+=num(x.aw)*num(x.ar)}}))});
+  const best=new Map();all.forEach(s=>s.exercises.forEach(e=>{if(e.type==='time')return;const ds=e.sets.filter(work);const k=(e.name||'').trim().toLowerCase();if(!ds.length||!k)return;const v=Math.max(0,...ds.map(e1rm));if(!v)return;
+    const g=best.get(k)||{name:e.name,before:0,after:0};if(s.start<a)g.before=Math.max(g.before,v);else if(s.start<b)g.after=Math.max(g.after,v);best.set(k,g)}));
+  const gains=[...best.values()].filter(g=>g.before&&g.after>g.before).map(g=>({name:g.name,from:Math.round(g.before),to:Math.round(g.after),pct:Math.round((g.after/g.before-1)*100)})).sort((x,y)=>y.pct-x.pct).slice(0,5);
+  const ms=Object.values(S.measures||{}).filter(m=>m.cid===c.id&&num(m.weight)).sort((x,y)=>x.date-y.date);const inM=ms.filter(m=>m.date>=a&&m.date<b);const prev=ms.filter(m=>m.date<a).pop();
+  const w0=prev||inM[0],w1=inM[inM.length-1];const wt=w1&&w0&&w0!==w1?{from:num(w0.weight),to:num(w1.weight)}:w1?{to:num(w1.weight)}:null;
+  const H=c.habits||[];const N=(S.nutriAll||{})[c.id]||(mode==='client'?S.nutri:null)||{};let hd=0,ht=0;const last=Math.min(b,Date.now()+1);
+  const hk=Object.keys(N).filter(k=>N[k]&&N[k].habits&&Object.keys(N[k].habits).length).sort()[0];const h0=hk?Math.max(a,keyMs(hk)):last;
+  if(H.length)for(let t=h0;t<last;t+=864e5){const d=N[dkey(t)]||{};ht+=H.length;hd+=H.filter(h=>(d.habits||{})[h.id]).length}
+  let nd=0,cal=0;Object.entries(N).forEach(([k,d])=>{const t=keyMs(k);if(t>=a&&t<b&&d.items&&d.items.length){nd++;cal+=d.items.reduce((x,i)=>x+num(i.cal),0)}});
+  const E=entriesOf(c.id).filter(e=>(e.at||0)>=a&&(e.at||0)<b);
+  const nb=all.filter(s=>s.start<a).length,ne=nb+ss.length;const mst=MS_N.filter(x=>x>nb&&x<=ne).map(x=>x===1?'First workout':x+' workouts');
+  const wks=new Set(ss.map(s=>xWeek(s.start))).size;
+  return{ym,u,n:ss.length,sets,vol:Math.round(vol),mins:Math.round(mins),wks,gains,wt,habits:ht?Math.round(hd/ht*100):null,nd,cal:nd?Math.round(cal/nd):0,checkins:E.filter(e=>e.kind==='form'&&e.form==='checkin').length,photos:E.filter(e=>e.kind==='photo').length,mst}}
+function reportText(c,r){const L=[`${c.name||'Client'}: ${ymName(r.ym)} report`,`Workouts: ${r.n} (${r.sets} working sets${r.vol?', '+r.vol.toLocaleString()+' '+r.u+' lifted':''})`];
+  r.gains.forEach(g=>L.push(`${g.name}: est. max ${g.from} → ${g.to} ${r.u} (+${g.pct}%)`));
+  if(r.wt&&r.wt.from!=null)L.push(`Body weight: ${r.wt.from} → ${r.wt.to} ${r.u}`);else if(r.wt)L.push(`Body weight: ${r.wt.to} ${r.u}`);
+  if(r.habits!=null)L.push(`Habits done: ${r.habits}%`);if(r.nd)L.push(`Food logged: ${r.nd} days, about ${r.cal.toLocaleString()} cal a day`);
+  if(r.checkins)L.push(`Check-ins: ${r.checkins}`);if(r.photos)L.push(`Progress photos: ${r.photos}`);r.mst.forEach(m=>L.push(`Milestone: ${m}`));L.push('Made with Trainvo · trainvo.app');return L.join('\n')}
+function reportSheet(){const c=S.clients[S.repCid]||cur();if(!c)return;const r=monthReport(c,S.repYm);const now=ymOf(Date.now());const first=c.created?ymOf(c.created):now-24;
+  const stat=(v,l)=>`<div><b>${v}</b><span>${l}</span></div>`;
+  sheet(`<div class="row" style="align-items:center"><button class="btn sm" data-a="repNav" data-k="-1" aria-label="Previous month" ${S.repYm<=first?'disabled':''}>‹</button><h3 style="flex:1;text-align:center;margin:0">${esc(ymName(r.ym))}</h3><button class="btn sm" data-a="repNav" data-k="1" aria-label="Next month" ${S.repYm>=now?'disabled':''}>›</button></div>
+  <p class="note" style="text-align:center">${esc(c.name||'')}${r.ym===now?' · month so far':''}</p>
+  ${r.n||r.wt||r.nd||r.habits?`<div class="rstats">${stat(r.n,'Workouts')}${stat(r.wks,'Weeks active')}${stat(r.sets,'Working sets')}${stat(r.vol?r.vol.toLocaleString():'–','Volume ('+r.u+')')}</div>
+  ${r.gains.length?`<h4>Strength gains</h4><div class="rlist">${r.gains.map(g=>`<div><span>${esc(g.name)}</span><b>${g.from} → ${g.to} ${r.u} <em>+${g.pct}%</em></b></div>`).join('')}</div><p class="note">Estimated 1-rep max from the best set, compared with every month before.</p>`:''}
+  <h4>The rest of the month</h4><div class="rlist">
+  ${r.wt?`<div><span>Body weight</span><b>${r.wt.from!=null?`${r.wt.from} → ${r.wt.to} ${r.u} <em class="mute">${(r.wt.to-r.wt.from>0?'+':'')+(Math.round((r.wt.to-r.wt.from)*10)/10)}</em>`:r.wt.to+' '+r.u}</b></div>`:''}
+  ${r.habits!=null?`<div><span>Habits done</span><b>${r.habits}%</b></div>`:''}
+  ${r.nd?`<div><span>Food logged</span><b>${r.nd} days · ~${r.cal.toLocaleString()} cal</b></div>`:''}
+  <div><span>Check-ins</span><b>${r.checkins}</b></div><div><span>Progress photos</span><b>${r.photos}</b></div><div><span>Time training</span><b>${r.mins>=60?Math.floor(r.mins/60)+' hr '+(r.mins%60)+' min':r.mins+' min'}</b></div></div>
+  ${r.mst.length?`<div class="msstrip" style="margin-top:10px">${r.mst.map(m=>`<span class="tag">${esc(m)}</span>`).join('')}</div>`:''}
+  <div class="row end" style="margin-top:14px;flex-wrap:wrap"><button class="btn" data-a="repCopy">Copy as text</button><button class="btn pri" data-a="repImg">Share image</button></div>`
+  :`<p class="note" style="text-align:center;margin:24px 0">Nothing logged this month yet.</p>`}
+  <div class="row end" style="margin-top:8px"><button class="btn" data-a="mClose">Close</button></div>`)}
+async function reportImg(c,r){try{await document.fonts.load('700 80px "Barlow Condensed"');await document.fonts.load('600 30px Inter')}catch(e){}
+  const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');const BC='"Barlow Condensed",Inter,sans-serif',IN='Inter,system-ui,sans-serif';
+  const gr=g.createLinearGradient(0,0,W,H);gr.addColorStop(0,'#1a32c9');gr.addColorStop(1,'#0d1a6e');g.fillStyle=gr;g.fillRect(0,0,W,H);
+  g.fillStyle='#fff';g.font=`700 44px ${BC}`;g.fillText('Trainvo',80,120);g.fillStyle='#ff4d4d';g.fillRect(80,140,70,8);
+  g.fillStyle='rgba(255,255,255,.75)';g.font=`500 34px ${IN}`;g.fillText((c.name||'')+' · monthly report',80,240);
+  g.fillStyle='#fff';g.font=`700 120px ${BC}`;g.fillText(ymName(r.ym),80,360);
+  [[String(r.n),'Workouts'],[String(r.sets),'Working sets'],[r.vol?r.vol.toLocaleString():'–','Volume ('+r.u+')']].forEach(([v,l],i)=>{const x=80+i*320;g.fillStyle='#fff';g.font=`700 86px ${BC}`;g.fillText(v,x,510);g.fillStyle='rgba(255,255,255,.7)';g.font=`500 30px ${IN}`;g.fillText(l,x,555)});
+  g.fillStyle='rgba(255,255,255,.18)';g.fillRect(80,610,W-160,2);
+  const rows=r.gains.slice(0,4).map(x=>[x.name,`+${x.pct}%`]);if(r.wt&&r.wt.from!=null)rows.push(['Body weight',`${r.wt.from} → ${r.wt.to} ${r.u}`]);if(r.habits!=null)rows.push(['Habits done',r.habits+'%']);if(r.checkins)rows.push(['Check-ins',String(r.checkins)]);rows.push(['Weeks active',String(r.wks)]);if(r.mins)rows.push(['Time training',r.mins>=60?Math.floor(r.mins/60)+' hr '+(r.mins%60)+' min':r.mins+' min']);r.mst.forEach(m=>rows.push(['Milestone',m]));
+  rows.slice(0,7).forEach(([n,v],i)=>{const y=690+i*88;g.fillStyle='#fff';g.font=`600 36px ${IN}`;let t=n;while(g.measureText(t).width>W-520&&t.length>4)t=t.slice(0,-2);if(t!==n)t=t.trim()+'…';g.fillText(t,80,y);g.font=`700 52px ${BC}`;g.textAlign='right';g.fillText(v,W-80,y+4);g.textAlign='left'});
+  g.fillStyle='rgba(255,255,255,.6)';g.font=`500 28px ${IN}`;g.fillText('trainvo.app',80,H-80);
+  const blob=await new Promise(res=>cv.toBlob(res,'image/png'));if(!blob)return toast("Couldn't make the image");const name=`Trainvo ${ymName(r.ym)}.png`;
+  if(NATIVE)return Nat.saveFile(name,blob);
+  try{const f=new File([blob],name,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3);toast('Image downloaded')}
+const repBtn=(c,own)=>(own?c.reports:tset().reports)?`<button class="btn" data-a="repOpen" data-id="${esc(c.id)}" style="margin:12px 0 0;width:100%">📅 ${own?'Your':'Monthly'} report for ${esc(ymName(ymOf(Date.now())).split(' ')[0])}</button>`:'';
+
 /* ---------- try-it demo: sample trainer account that lives only in this browser tab ---------- */
 function demoData(){const day=864e5,now=Date.now();const C={},X={},M={},N={},E={};
   const mk=(name,goal,notes,w0,wt0,extra)=>{const days=parse(EXAMPLE);const c={id:uid(),created:now-40*day,name,goal,notes,programs:[{id:uid(),name:'Upper / Lower',days}],units:'lb',...extra};C[c.id]=c;
@@ -1475,7 +1558,7 @@ const A={
   planItem:b=>{const c=cur(),k=b.dataset.k,it=planOf(c,k).find(x=>x.id===b.dataset.id);if(!it)return;const f=findDay(c,it.pid,it.did);S.pk=k;S.pid=it.id;
     const canSolo=f&&!f.d.trainerOnly;
     const any=k.startsWith('wk-');
-    sheet(`<h3>${esc(f?f.d.name:'Workout')}</h3><p class="note">${any?'Anytime, '+esc(wkLabel(xWeek(keyMs(k)))):esc(fDate(keyMs(k)))} · ${it.mode==='solo'?'On their own':'With you'}</p><div class="pick">
+    sheet(`<h3>${esc(f?f.d.name:'Workout')}</h3><p class="note">${any?'Anytime, '+esc(wkLabel(xWeek(keyMs(k)))):esc(fDate(keyMs(k)))} · ${it.mode==='solo'?'On their own':'With you'}</p>${any?'':`<label class="ptime">Time <span class="mute">(optional${tset().cal&&it.mode!=='solo'?', shows in your calendar':''})</span><input type="time" data-f="ptime" value="${esc(it.at||'')}"></label>`}<div class="pick">
       ${any?'':it.mode==='solo'?'<button type="button" data-a="planMode" data-k="trainer">Make it a session with you</button>':canSolo?'<button type="button" data-a="planMode" data-k="solo">Let them do it on their own</button>':'<button type="button" disabled>Trainer-only workout<small>Turn on "Client can see" on this day to assign it solo</small></button>'}
       ${f&&it.mode==='trainer'?`<button type="button" data-a="planStart">Start this workout now</button>`:''}
       <button type="button" data-a="planMove">${any?'Set a specific day':'Move to another day'}</button><button type="button" data-a="planDel">Remove ${any?'from this week':'from '+esc(DN[(new Date(keyMs(k)).getDay()+6)%7])}</button></div>
@@ -1691,6 +1774,15 @@ const A={
     if(d.error==='exists'){S.err=`You're already one of ${J.name?J.name.split(' ')[0]+"'s":'their'} clients. Tap "I already have an account" and sign in with your name.`;render();return}
     if(d.error==='bad_code'){J.bad=true;render();return}if(d.error==='too_many'){S.err='Lots of people joined today. Ask your trainer to add you.';render();return}if(d.error){S.err='Use letters only for your name.';render();return}
     try{localStorage.setItem(TKEY,d.token)}catch(e){}try{history.replaceState(null,'',location.pathname)}catch(e){}S.join=null;if(await clientLoad(d.token)){S.needPinSetup=true;go('chome')}},
+  ptime:el=>{const c=cl(cur()),it=planOf(c,S.pk).find(x=>x.id===S.pid);if(!it)return;if(el.value)it.at=el.value;else delete it.at;saveClient(c);render()},
+  optOpen:()=>optSheet(),
+  calOn:()=>calSet(true),calOff:()=>calSet(false),calReset:async()=>{if(await ask('Make a new link? Calendars using the old link stop updating, so you\'ll need to add the new one.','Make new link'))calSet(true,true)},
+  calCopy:()=>copyText(calUrl()),
+  repTog:async()=>{if(await setTset({reports:!tset().reports}))optSheet()},
+  repOpen:b=>{S.repCid=b.dataset.id;S.repYm=ymOf(Date.now());reportSheet()},
+  repNav:b=>{S.repYm+=+b.dataset.k;reportSheet()},
+  repCopy:()=>{const c=S.clients[S.repCid];if(c)copyText(reportText(c,monthReport(c,S.repYm)))},
+  repImg:()=>{const c=S.clients[S.repCid];if(c)reportImg(c,monthReport(c,S.repYm))},
   demoGo:()=>demoStart(),
   demoExit:()=>{S.demo=false;try{location.reload()}catch(e){}},
   demoJoin:()=>{S.demo=false;mode='out';S.clients={};S.sessions={};S.entries={};S.measures={};S.nutriAll={};S.auth={tab:'trainer',signup:true,email:'',pw:'',name:'',first:'',last:'',trainer:'',amb:false,code:'',pin:'',needPin:false};S.view='home';render();scrollTo(0,0)},
@@ -1736,7 +1828,7 @@ const A={
     const tok=(crypto.randomUUID&&crypto.randomUUID())||'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>Math.floor(Math.random()*16).toString(16));S.ctok=S.ctok||{};S.ctok[c.id]=tok;
     enqueue('p'+c.id,{t:'rpin',id:c.id,tok});closeSheet();toast('PIN reset')},
   tAccess:()=>{const c=cur();S.access=S.access||{};const on=S.access[c.id]===false;S.access[c.id]=on;enqueue('a'+c.id,{t:'acc',id:c.id,on});closeSheet();toast(on?'Access on':`${c.name} can't sign in now`)},
-  acct:()=>sheet(`<h3>${S.me?esc(S.me):'Your account'}</h3><p class="note">Your clients and sessions are private to you. Other trainers using Trainvo only see their own.</p><div class="pick"><button type="button" data-a="qrOpen">My QR code<small>${S.tset&&S.tset.code?"On · clients scan it to join you":"Let clients add themselves by scanning"}</small></button><button type="button" data-a="guide" data-k="trainer">How to use Trainvo<small>Quick guide for you and your clients</small></button>${S.admin?'<button type="button" data-a="invites">Invite a trainer<small>Make an invite code and see who joined</small></button>':''}<button type="button" data-a="backup">Download backup<small>${(()=>{const t=ls.get('trainvo.lastBackup.'+S.uid);return t?'Last backup '+fShort(t):'Never backed up'})()} · one file with all your data</small></button><button type="button" data-a="restore">Restore from a backup</button><a class="pickl" href="${WEB}support.html" target="_blank" rel="noopener">Help &amp; support<small>Common questions and how to reach us</small></a><button type="button" data-a="privacy">Privacy &amp; terms</button><button type="button" data-a="delAcct">Delete my account<small>Removes you and all your clients\' data</small></button><button type="button" data-a="newPw">Change password</button>${nativeRows()}${NATIVE?'':'<button type="button" data-a="installHelp">Add Trainvo to your home screen</button>'}<button type="button" data-a="tOut">Sign out${unsaved()?' <small>'+unsaved()+' changes not saved yet</small>':''}</button></div><div class="row end" style="margin-top:14px"><button class="btn pri" data-a="mClose">Done</button></div>`),
+  acct:()=>sheet(`<h3>${S.me?esc(S.me):'Your account'}</h3><p class="note">Your clients and sessions are private to you. Other trainers using Trainvo only see their own.</p><div class="pick"><button type="button" data-a="qrOpen">My QR code<small>${S.tset&&S.tset.code?"On · clients scan it to join you":"Let clients add themselves by scanning"}</small></button><button type="button" data-a="optOpen">Extras<small>Calendar sync and monthly reports${(tset().cal||tset().reports)?' · '+[tset().cal?'calendar on':'',tset().reports?'reports on':''].filter(Boolean).join(', '):' · both off'}</small></button><button type="button" data-a="guide" data-k="trainer">How to use Trainvo<small>Quick guide for you and your clients</small></button>${S.admin?'<button type="button" data-a="invites">Invite a trainer<small>Make an invite code and see who joined</small></button>':''}<button type="button" data-a="backup">Download backup<small>${(()=>{const t=ls.get('trainvo.lastBackup.'+S.uid);return t?'Last backup '+fShort(t):'Never backed up'})()} · one file with all your data</small></button><button type="button" data-a="restore">Restore from a backup</button><a class="pickl" href="${WEB}support.html" target="_blank" rel="noopener">Help &amp; support<small>Common questions and how to reach us</small></a><button type="button" data-a="privacy">Privacy &amp; terms</button><button type="button" data-a="delAcct">Delete my account<small>Removes you and all your clients\' data</small></button><button type="button" data-a="newPw">Change password</button>${nativeRows()}${NATIVE?'':'<button type="button" data-a="installHelp">Add Trainvo to your home screen</button>'}<button type="button" data-a="tOut">Sign out${unsaved()?' <small>'+unsaved()+' changes not saved yet</small>':''}</button></div><div class="row end" style="margin-top:14px"><button class="btn pri" data-a="mClose">Done</button></div>`),
   forgot:()=>{S.mText=S.auth.email||'';sheet(`<form data-s="forgotGo"><h3>Reset password</h3><p class="note">We'll email you a link to set a new password.</p><input type="email" data-f="mtext" value="${esc(S.mText)}" placeholder="Email" required><div class="row end" style="margin-top:12px"><button type="button" class="btn" data-a="mClose">Cancel</button><button class="btn pri">Send link</button></div></form>`)},
   forgotGo:async()=>{const r=await sb.auth.resetPasswordForEmail(S.mText.trim(),{redirectTo:SITE});closeSheet();toast(r.error?"Couldn't send it. Try again in a minute":'Check your email for the reset link')},
   newPw:()=>{S.mText='';sheet(`<form data-s="newPwGo"><h3>${S.recover?'Set a new password':'Change password'}</h3><input type="password" data-f="mtext" minlength="6" placeholder="New password (6+ characters)" autocomplete="new-password" required><div class="row end" style="margin-top:12px"><button type="button" class="btn" data-a="mClose">Cancel</button><button class="btn pri">Save</button></div></form>`)},
@@ -1969,7 +2061,7 @@ function onField(e){const el=e.target,f=el.dataset.f;if(!f)return;const v=el.val
     case'pkn':S.pick.n=v;break;
   }}
 document.addEventListener('input',onField);
-document.addEventListener('change',e=>{if(e.target.id==='photoIn'){photoAdd(e.target);return}if(e.target.dataset.f==='pkgVis'){A.pkgVis(e.target);return}const f=e.target.dataset.f;if(f==='itarget'||f==='nunit'||f==='vlfood'||f==='vlunit')onField(e)});
+document.addEventListener('change',e=>{if(e.target.id==='photoIn'){photoAdd(e.target);return}if(e.target.dataset.f==='pkgVis'){A.pkgVis(e.target);return}if(e.target.dataset.f==='ptime'){A.ptime(e.target);return}const f=e.target.dataset.f;if(f==='itarget'||f==='nunit'||f==='vlfood'||f==='vlunit')onField(e)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.hidden)closeSheet()});
 boot();
 const APP_VER=(document.querySelector('meta[name=trainvo-version]')||{}).content||'';
