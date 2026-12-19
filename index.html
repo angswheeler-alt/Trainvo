@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Trainvo</title>
-<meta name="trainvo-version" content="2026-12-19.2">
+<meta name="trainvo-version" content="2026-12-19.4">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1a32c9">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -275,7 +275,7 @@ label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 <div id="modal" hidden></div>
 <div id="toast" role="status"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="vendor/supabase.js"></script>
 <script>
 {
 const app=document.getElementById('app'),modal=document.getElementById('modal'),toastEl=document.getElementById('toast');
@@ -318,7 +318,7 @@ function toast(m){toastEl.textContent=m;toastEl.classList.add('show');clearTimeo
 
 /* ---------- storage (Supabase + offline outbox) ---------- */
 const SB_URL='https://shpmoxnjsrfzkfwfkfon.supabase.co',SB_KEY='sb_publishable_F9wrrEr-7PiCg40j9ehMmQ_qeUcUmWT';
-const SITE=location.origin+location.pathname;
+const SITE=(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())?'https://trainvo.app/':location.origin+location.pathname;
 let sb=null;try{sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}})}catch(e){console.warn(e)}
 const TKEY='trainvo.ctoken';
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
@@ -675,7 +675,7 @@ function chome(){if(S.needPinSetup)return cPinV();const c=cur();if(!c)return hom
   const mine=Object.values(S.sessions).filter(x=>x.status==='done'&&x.by==='client').sort((a,b)=>b.start-a.start);
   const days=(c.programs||[]).flatMap(p=>p.days.map(d=>({p,d})));
   return`<header class="top"><div class="wrap"><h1>Hi ${esc((c.name||'').split(' ')[0])}</h1><span class="sync mute" style="font-size:13px"></span><button class="btn sm" data-a="cMenu">Options</button></div></header>
-  <main class="wrap"><nav class="tabs ctabs">${[['train','Training'],...(nutriOff(c)?[]:[['food','Nutrition']]),['me','Progress']].map(([k,l])=>`<button class="${((S.ctab==='food'&&nutriOff(c))?'train':(S.ctab||'train'))===k?'on':''}" data-a="cTab" data-k="${k}">${l}</button>`).join('')}</nav>${liveBanner()}${!ls.get('trainvo.welcome.client')&&!ls.get('trainvo.preview')?`<div class="welcome"><p><b>Welcome to Trainvo</b>See your plan, log workouts on your own and track your progress. Here's a 1-minute guide.</p><div class="row"><button class="btn sm pri" data-a="welcomeGo" data-k="client">Show me</button><button class="btn sm" data-a="welcomeX" data-k="client">Got it</button></div></div>`:''}
+  <main class="wrap"><nav class="tabs ctabs">${[['train','Training'],...(nutriOff(c)?[]:[['food','Nutrition']]),['me','Progress']].map(([k,l])=>`<button class="${((S.ctab==='food'&&nutriOff(c))?'train':(S.ctab||'train'))===k?'on':''}" data-a="cTab" data-k="${k}">${l}</button>`).join('')}</nav>${liveBanner()}${!ls.get('trainvo.welcome.client')&&!ls.get('trainvo.preview')?`<div class="welcome"><p><b>Welcome to Trainvo</b>See your plan, log workouts on your own and track your progress. Here's a 1-minute guide.</p><div class="row"><button class="btn sm pri" data-a="welcomeGo" data-k="client">Show me</button><button class="btn sm" data-a="welcomeX" data-k="client">Got it</button></div></div>`:''}${(S.ctab||'train')==='train'?nativeWelcome('client'):''}
   ${S.ctab==='food'&&!nutriOff(c)?nutriClient(c)+'</main>':S.ctab==='me'?cProgress(c)+bodyView(c,true)+'</main>':`${cWeek(c)}
   <h3 style="font-size:26px;margin:20px 0 4px">All your workouts</h3><p class="note">From ${c.trainer?esc(c.trainer):'your trainer'}. Changes they make show up here.</p>
   <div class="days">${days.map(({p,d})=>{const l=mine.find(x=>x.did===d.id);return`<article class="day"><div class="dh"><h4>${esc(d.name)}</h4><span>${d.exercises.length} exercises${l?' · last done '+esc(fShort(l.start)):''}</span></div>
@@ -698,7 +698,7 @@ function authV(){const a=S.auth||(S.auth={tab:'client',signup:false,email:'',pw:
     <label for="ap">Password</label><input id="ap" type="password" data-f="au" data-k="pw" value="${esc(a.pw)}" autocomplete="${a.signup?'new-password':'current-password'}" minlength="6" required>
     <button class="btn pri big" style="margin-top:18px">${a.signup?'Create trainer account':'Sign in'}</button>
     <div class="row" style="justify-content:center;margin-top:8px"><button type="button" class="link" data-a="authMode">${a.signup?'Have an account? Sign in':'New trainer? Create an account'}</button>${a.signup?'':'<button type="button" class="link" data-a="forgot">Forgot password?</button>'}</div></form>`;
-  return`<main class="wrap" style="padding-top:40px;max-width:520px"><h1 style="font-size:48px">Trainvo</h1><p class="mute" style="margin:6px 0 20px">Training log for trainers and their clients.</p>${S.err?`<p class="note" style="color:var(--hot)">${esc(S.err)}</p>`:''}<div class="card">${tabs}${body}</div><div class="row" style="justify-content:center;margin-top:12px"><button class="link" data-a="guide" data-k="${a.tab==='trainer'?'trainer':'client'}">How Trainvo works</button><a class="link" href="support.html" target="_blank" rel="noopener">Support</a><button class="link" data-a="privacy">Privacy</button><a class="link" href="terms.html" target="_blank" rel="noopener">Terms</a></div></main>`}
+  return`<main class="wrap" style="padding-top:40px;max-width:520px"><h1 style="font-size:48px">Trainvo</h1><p class="mute" style="margin:6px 0 20px">Training log for trainers and their clients.</p>${S.err?`<p class="note" style="color:var(--hot)">${esc(S.err)}</p>`:''}<div class="card">${tabs}${body}</div><div class="row" style="justify-content:center;margin-top:12px"><button class="link" data-a="guide" data-k="${a.tab==='trainer'?'trainer':'client'}">How Trainvo works</button><a class="link" href="${WEB}support.html" target="_blank" rel="noopener">Support</a><button class="link" data-a="privacy">Privacy</button><a class="link" href="${WEB}terms.html" target="_blank" rel="noopener">Terms</a></div></main>`}
 function pendingV(){return`<main class="wrap" style="padding-top:40px;max-width:520px"><h1 style="font-size:44px">Almost there</h1><p class="mute" style="margin:6px 0 20px">Trainvo is invite only. Enter the code from the trainer who invited you.</p>
   ${S.err?`<p class="note" style="color:var(--hot)">${esc(S.err)}</p>`:''}<form class="card" data-s="redeem"><label for="rc">Invite code</label><input id="rc" data-f="au" data-k="code" value="${esc((S.auth||{}).code||'')}" autocapitalize="characters" autocomplete="off" required>
   <button class="btn pri big" style="margin-top:16px">Activate my account</button></form><div class="row" style="justify-content:center;margin-top:12px"><button class="link" data-a="tOut">Sign out</button></div></main>`}
@@ -718,7 +718,7 @@ function home(){
     :`<input type="search" placeholder="Search clients" value="${esc(S.q)}" data-f="q" aria-label="Search clients"><div id="clist">${clientCards()}</div>${S.dl?'<div class="row" style="margin-top:16px"><button class="btn" data-a="xlAll">Export all clients to Excel</button></div>':''}`;
   const who=mode==='db'?`<span class="sync mute" style="font-size:13px"></span><button class="acct" data-a="acct" aria-label="Account"><span class="av sm">${esc(initials(S.me||'Me'))}</span></button>`:'';
   const ht=S.htab||'clients';const htabs=`<nav class="tabs" style="margin-bottom:8px"><button class="${ht==='clients'?'on':''}" data-a="htab" data-k="clients">Clients</button><button class="${ht==='week'?'on':''}" data-a="htab" data-k="week">This week</button><button class="${ht==='tpl'?'on':''}" data-a="htab" data-k="tpl">Templates</button><button class="${ht==='me'?'on':''}" data-a="htab" data-k="me">Me</button></nav>`;
-  return`<header class="top"><div class="wrap"><h1>${ht==='week'?'Schedule':ht==='tpl'?'Templates':ht==='me'?'Me':'Clients'}</h1>${who}${n&&ht==='clients'?'<button class="btn pri" data-a="newClient">+ Client</button>':''}</div></header><main class="wrap">${htabs}${liveBanner()}${note}${ht==='clients'&&!ls.get('trainvo.welcome.trainer')?`<div class="welcome"><p><b>New to Trainvo?</b>The quick guide shows how to add clients, paste programs, run sessions and give clients access.</p><div class="row"><button class="btn sm pri" data-a="welcomeGo" data-k="trainer">Show me</button><button class="btn sm" data-a="welcomeX" data-k="trainer">Got it</button></div></div>`:''}${ht==='clients'&&n?(()=>{const t=ls.get('trainvo.lastBackup.'+S.uid);return!t||Date.now()-t>7*864e5?`<div class="bkp"><span>${t?'Last backup was '+Math.floor((Date.now()-t)/864e5)+' days ago':"You haven't backed up yet"}</span><button class="btn sm" data-a="backup">Back up now</button></div>`:''})():''}${ht==='week'?weekAll():ht==='tpl'?tplView():ht==='me'?meView():body}</main>`}
+  return`<header class="top"><div class="wrap"><h1>${ht==='week'?'Schedule':ht==='tpl'?'Templates':ht==='me'?'Me':'Clients'}</h1>${who}${n&&ht==='clients'?'<button class="btn pri" data-a="newClient">+ Client</button>':''}</div></header><main class="wrap">${htabs}${liveBanner()}${note}${ht==='clients'?nativeWelcome('trainer'):''}${ht==='clients'&&!ls.get('trainvo.welcome.trainer')?`<div class="welcome"><p><b>New to Trainvo?</b>The quick guide shows how to add clients, paste programs, run sessions and give clients access.</p><div class="row"><button class="btn sm pri" data-a="welcomeGo" data-k="trainer">Show me</button><button class="btn sm" data-a="welcomeX" data-k="trainer">Got it</button></div></div>`:''}${ht==='clients'&&n?(()=>{const t=ls.get('trainvo.lastBackup.'+S.uid);return!t||Date.now()-t>7*864e5?`<div class="bkp"><span>${t?'Last backup was '+Math.floor((Date.now()-t)/864e5)+' days ago':"You haven't backed up yet"}</span><button class="btn sm" data-a="backup">Back up now</button></div>`:''})():''}${ht==='week'?weekAll():ht==='tpl'?tplView():ht==='me'?meView():body}</main>`}
 function meView(){const c=selfC();
   if(!c)return`<section class="card" style="margin:16px 0;text-align:center"><h2 style="font-size:32px">Track your own training</h2><p class="note">Log your own workouts, food and body measurements here, the same way your clients do. Clients never see this.</p><button class="btn pri" data-a="meSetup" style="margin-top:8px">Set up my tracking</button></section>`;
   S.cid=c.id;S.nutriAll=S.nutriAll||{};S.nutri=S.nutriAll[c.id]=S.nutriAll[c.id]||{};
@@ -841,7 +841,7 @@ function wEx(s,e,i){const tm=e.type==='time';const L=lastFor(s.cid,e.name,s.id);
     ${tm?`<button class="cd${run?' run':''}" data-a="cd" data-i="${i}" data-j="${j}">${run?'Stop':'Start'}</button>`:''}<button class="chk" data-a="chk" data-i="${i}" data-j="${j}" aria-label="Mark set ${j+1} done">✓</button></div>`}).join('')}</div>
   <div class="row"><button class="btn sm" data-a="wSetAdd" data-i="${i}">+ Set</button><button class="btn sm" data-a="wSetDel" data-i="${i}">− Set</button><button class="btn sm" data-a="wType" data-i="${i}">${tm?'Make it reps':'Make it timed'}</button></div></section>`}
 
-function render(){setTimeout(setSync,0);const f={home,client,editor,import:importV,workout,chome}[S.view]||home;document.body.dataset.view=S.view||'home';app.innerHTML=f();tick();tabHints()}
+function render(){setTimeout(setSync,0);const f={home,client,editor,import:importV,workout,chome}[S.view]||home;document.body.dataset.view=S.view||'home';app.innerHTML=f();tick();tabHints();if(NATIVE&&(mode==='client'||mode==='db'))Nat.planSoon()}
 function tabHints(){document.querySelectorAll('.tabs').forEach(t=>{const upd=()=>{const m=t.scrollWidth>t.clientWidth+4;t.classList.toggle('tmore',m);t.classList.toggle('tend',!m||t.scrollLeft+t.clientWidth>=t.scrollWidth-4)};const on=t.querySelector('.on');if(on&&t.scrollWidth>t.clientWidth)t.scrollLeft=Math.max(0,on.offsetLeft-t.clientWidth/2+on.offsetWidth/2);upd();if(!t.dataset.h){t.dataset.h=1;t.addEventListener('scroll',upd,{passive:true})}})}
 addEventListener('resize',()=>tabHints());
 function go(v,extra){Object.assign(S,extra||{});S.view=v;render();scrollTo(0,0)}
@@ -866,7 +866,7 @@ client:[
 ['Your progress',`<p>The <b>Progress</b> tab shows your best lifts over time and your body measurements. Tap <b>+ Log weight &amp; measurements</b> to add yours.</p>`],
 ['No signal at the gym?',`<p>Keep going. Trainvo saves your workout on your phone and sends it to your trainer once you're back online.</p>`],
 ['Use it like an app',`<p>On iPhone, open Trainvo in Safari, tap Share, then <b>Add to Home Screen</b>. On Android, tap the ⋮ menu, then <b>Add to Home screen</b>. Then it opens like any other app.</p>`]]};
-function guideSheet(who){S.gwho=who;const g=GUIDE[who];sheet(`<div class="guide"><h3>How to use Trainvo</h3><div class="seg" style="margin:12px 0"><button type="button" class="${who==='trainer'?'on':''}" data-a="guideWho" data-k="trainer">For trainers</button><button type="button" class="${who==='client'?'on':''}" data-a="guideWho" data-k="client">For clients</button></div>
+function guideSheet(who){S.gwho=who;const g=GUIDE[who].filter(([t])=>!(NATIVE&&t==='Use it like an app'));sheet(`<div class="guide"><h3>How to use Trainvo</h3><div class="seg" style="margin:12px 0"><button type="button" class="${who==='trainer'?'on':''}" data-a="guideWho" data-k="trainer">For trainers</button><button type="button" class="${who==='client'?'on':''}" data-a="guideWho" data-k="client">For clients</button></div>
 ${g.map(([t,b],i)=>`<details${i===0?' open':''}><summary>${t}</summary>${b}</details>`).join('')}<p class="note">Still stuck? ${who==='client'?'Ask your trainer.':'Email <b>trainvo.team@gmail.com</b>.'}</p></div><div class="row end" style="margin-top:14px"><button class="btn pri" data-a="mClose">Done</button></div>`,true)}
 function sheet(html,noFocus){scanStop();modal.innerHTML=`<div class="scrim" data-a="mClose"></div><div class="sheet" role="dialog" aria-modal="true">${html}</div>`;modal.hidden=false;const f=!noFocus&&modal.querySelector('input,textarea');if(f)setTimeout(()=>f.focus(),40)}
 function closeSheet(){scanStop();modal.hidden=true;modal.innerHTML='';if(S.mRes){const r=S.mRes;S.mRes=null;r(null)}}
@@ -1051,7 +1051,7 @@ function buildXL(ExcelJS,list){
 /*/XL*/
 const XLURL='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js';
 function loadXL(){if(window.ExcelJS)return Promise.resolve(window.ExcelJS);return new Promise((res,rej)=>{const s=document.createElement('script');s.src=XLURL;s.onload=()=>res(window.ExcelJS);s.onerror=()=>rej(new Error('load'));document.head.appendChild(s)})}
-function saveFile(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
+function saveFile(name,blob){if(NATIVE)return Nat.saveFile(name,blob);const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
 S.dl={save:async({filename,data})=>saveFile(filename,data)};
 async function exportXL(list,fname){
   toast('Building Excel file…');
@@ -1067,15 +1067,68 @@ function beep(){if(!actx)return;try{[0,.25,.5].forEach(o=>{const g=actx.createGa
 function tick(){const now=Date.now();
   if(S.view==='workout'&&S.live){const t=document.getElementById('tm');if(t)t.textContent=fDur(now-S.live.start)}
   if(S.rest){const left=Math.ceil((S.rest.end-now)/1000);
-    if(left<=0){S.rest=null;beep();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}toast('Rest over. Next set!');const b=document.getElementById('restbox');if(b)b.innerHTML=restBox()}
+    if(left<=0){S.rest=null;beep();Nat.haptic('done');try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}toast('Rest over. Next set!');const b=document.getElementById('restbox');if(b)b.innerHTML=restBox()}
     else{const el=document.getElementById('restleft');if(el)el.textContent=fDur(left*1000)}}
   document.querySelectorAll('.tick').forEach(el=>el.textContent=fDur(now-+el.dataset.st));
   if(S.cd){const s=S.sessions[S.cd.sid]||S.live;const e=s&&s.exercises[S.cd.i];const x=e&&e.sets[S.cd.j];if(!x){S.cd=null;return}
     const left=Math.ceil((S.cd.end-now)/1000);
-    if(left<=0){beep();x.at=String(S.cd.secs);x.done=true;S.cd=null;saveSession(s);toast('Time! Set logged');startRest();if(S.view==='workout')render();return}
+    if(left<=0){beep();Nat.haptic('done');x.at=String(S.cd.secs);x.done=true;S.cd=null;saveSession(s);toast('Time! Set logged');startRest();if(S.view==='workout')render();return}
     const b=document.querySelector(`[data-a="cd"][data-i="${S.cd.i}"][data-j="${S.cd.j}"]`);if(b)b.textContent=left+'s ■'}}
 setInterval(tick,250);
 function updStats(){const el=document.getElementById('tstats');if(el&&S.live){const k=counts(S.live);el.textContent=`${k.d} of ${k.t} sets done`}}
+
+/* ---------- iPhone app features (only run inside the App Store app) ---------- */
+const NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+const WEB=NATIVE?'https://trainvo.app/':'';
+const NP=n=>{try{return NATIVE?(Capacitor.registerPlugin?Capacitor.registerPlugin(n):Capacitor.Plugins[n]):null}catch(e){return null}};
+const RK='trainvo.remind',HK='trainvo.health';
+const Nat={
+  haptic(k){if(!NATIVE)return;try{const H=NP('Haptics');k==='done'?H.notification({type:'SUCCESS'}):H.impact({style:k==='heavy'?'HEAVY':'LIGHT'})}catch(e){}},
+  async notifyOK(askNow){if(!NATIVE)return false;try{const L=NP('LocalNotifications');let p=await L.checkPermissions();if(p.display!=='granted'&&askNow)p=await L.requestPermissions();return p.display==='granted'}catch(e){return false}},
+  async alarm(id,at,title,body){try{await NP('LocalNotifications').schedule({notifications:[{id,title,body,schedule:{at:new Date(at),allowWhileIdle:true},sound:'default'}]})}catch(e){console.warn(e)}},
+  async cancel(ids){try{if(ids.length)await NP('LocalNotifications').cancel({notifications:ids.map(id=>({id}))})}catch(e){}},
+  // Rest and timed-set alarms only fire while the app is in the background or the phone is locked.
+  async bgAlarms(hidden){if(!NATIVE)return;await this.cancel([9001,9002]);if(!hidden||!S.live)return;const now=Date.now();
+    if(S.rest&&S.rest.end>now+1000)await this.alarm(9001,S.rest.end,'Rest is over','Time for your next set.');
+    if(S.cd&&S.cd.end>now+1000)await this.alarm(9002,S.cd.end,'Time!','Your timed set is done.')},
+  remind(){return ls.get(RK)||null},
+  // Workout reminders: one notification on each day with something planned, for the next 2 weeks.
+  _sig:'',_t:0,
+  planSoon(){if(!NATIVE)return;clearTimeout(this._t);this._t=setTimeout(()=>this.plan(),1500)},
+  async plan(){const r=this.remind();if(!r||!r.on){if(this._sig!=='off'){this._sig='off';await this.cancel(Array.from({length:60},(_,i)=>1000+i))}return}
+    const items=[];const now=Date.now();const today=new Date();today.setHours(0,0,0,0);
+    const label=(c,it)=>{const p=(c.programs||[]).find(x=>x.id===it.pid),d=p&&p.days.find(x=>x.id===it.did);return d?d.name:'Workout'};
+    const doneOn=(c,did,from,to)=>Object.values(S.sessions||{}).some(s=>s.cid===c.id&&s.status==='done'&&s.did===did&&s.start>=from&&s.start<to);
+    const who=mode==='client'?[cur()].filter(Boolean):Object.values(S.clients||{});
+    for(let i=0;i<14;i++){const day=new Date(today);day.setDate(day.getDate()+i);const k=dkey(day.getTime());const at=new Date(day);at.setHours(r.hour||8,0,0,0);if(at.getTime()<=now+60000)continue;
+      const lines=[];
+      who.forEach(c=>(planOf(c,k)).forEach(it=>{if(doneOn(c,it.did,day.getTime(),day.getTime()+864e5))return;const nm=label(c,it);
+        if(mode==='client')lines.push(it.mode==='trainer'?`${nm} with ${(c.trainer||'your trainer').split(' ')[0]}`:`${nm} on your own`);
+        else if(c.self)lines.push(`Your workout: ${nm}`);else if(it.mode==='trainer')lines.push(`${(c.name||'').split(' ')[0]}: ${nm}`)}));
+      if(lines.length)items.push({id:1000+i,at:at.getTime(),title:mode==='client'?'Workout today':`Today: ${lines.length} ${lines.length===1?'session':'sessions'}`,body:lines.join(' · ').slice(0,180)})}
+    // "anytime this week" items get one nudge on the first day of the week.
+    for(let w=0;w<3;w++){const ws=new Date(xWeek(now));ws.setDate(ws.getDate()+7*w);ws.setHours(r.hour||8,0,0,0);if(ws.getTime()<=now+60000)continue;const k='wk-'+dkey(ws.getTime());const lines=[];
+      who.forEach(c=>(planOf(c,k)).forEach(it=>{if(mode!=='client'&&!c.self)return;if(doneOn(c,it.did,ws.getTime(),ws.getTime()+7*864e5))return;lines.push(label(c,it))}));
+      if(lines.length)items.push({id:1050+w,at:ws.getTime(),title:'This week, anytime',body:lines.join(' · ').slice(0,180)})}
+    const sig=JSON.stringify(items);if(sig===this._sig)return;this._sig=sig;
+    await this.cancel(Array.from({length:60},(_,i)=>1000+i));
+    try{if(items.length)await NP('LocalNotifications').schedule({notifications:items.map(x=>({id:x.id,title:x.title,body:x.body,schedule:{at:new Date(x.at),allowWhileIdle:true},sound:'default'}))})}catch(e){console.warn(e)}},
+  async setRemind(on,hour){if(on&&!await this.notifyOK(true)){toast('Turn on notifications for Trainvo in iPhone Settings first');ls.set(RK,{on:false,hour:hour||8});return false}
+    ls.set(RK,{on,hour:hour||8});this._sig='';await this.plan();return true},
+  // Apple Health: save the person's own finished workouts as Strength Training.
+  healthOn(){return ls.get(HK)==='on'},
+  async setHealth(on){if(!on){ls.set(HK,'off');return true}try{const H=NP('TrainvoHealth');const a=await H.isAvailable();if(!a.available){toast("Apple Health isn't available on this device");return false}
+    const r=await H.requestAccess();if(!r.granted){ls.set(HK,'off');toast('Allow Trainvo in the Health app: Sharing, Apps, Trainvo');return false}ls.set(HK,'on');return true}catch(e){console.warn(e);return false}},
+  async health(s){if(!NATIVE||!this.healthOn()||!s||!s.end)return;const c=S.clients[s.cid];if(!(mode==='client'||(c&&c.self)))return;if(s.end-s.start<60000)return;
+    try{await NP('TrainvoHealth').saveWorkout({start:s.start,end:s.end,name:s.dayName||'Trainvo workout'});toast('Saved to Apple Health')}catch(e){console.warn(e)}},
+  async saveFile(name,blob){const b64=await new Promise(res=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.readAsDataURL(blob)});
+    try{const w=await NP('Filesystem').writeFile({path:name,data:b64,directory:'CACHE'});await NP('Share').share({title:name,url:w.uri})}catch(e){if(!/cancel/i.test(String(e&&e.message)))toast("Couldn't share the file")}},
+  async scan(){try{const r=await NP('CapacitorBarcodeScanner').scanBarcode({hint:17,scanInstructions:'Point the camera at the barcode',scanButton:false});const code=String((r&&r.ScanResult)||'').replace(/\D/g,'');if(code.length>=8)scanFound(code);else if(code)toast('That code isn\'t a food barcode')}catch(e){if(!/cancel/i.test(String(e&&e.message)))toast("Couldn't open the camera. Allow it in iPhone Settings, Trainvo")}}
+};
+if(NATIVE){document.addEventListener('visibilitychange',()=>Nat.bgAlarms(document.hidden));document.documentElement.classList.add('native')}
+function nativeRows(){if(!NATIVE)return'';const r=Nat.remind()||{on:false,hour:8};const hrs=[[6,'6 AM'],[7,'7 AM'],[8,'8 AM'],[9,'9 AM'],[12,'12 PM'],[17,'5 PM']];
+  return`<button type="button" data-a="natRemind">Workout reminders<small>${r.on?'On · '+(hrs.find(h=>h[0]===r.hour)||[0,'8 AM'])[1]+' on days with something planned':'Off'}</small></button>${r.on?`<div class="seg" style="margin:2px 0 4px;flex-wrap:wrap">${hrs.map(([h,l])=>`<button type="button" class="${r.hour===h?'on':''}" data-a="natHour" data-k="${h}">${l}</button>`).join('')}</div>`:''}<button type="button" data-a="natHealth">Save workouts to Apple Health<small>${Nat.healthOn()?'On · your own finished workouts are added as Strength Training':'Off'}</small></button>`}
+function nativeWelcome(who){if(!NATIVE||Nat.remind())return'';return`<div class="welcome"><p><b>Get a reminder on workout days?</b>${who==='client'?"We'll send one notification on days your trainer planned something.":"One notification each morning with that day's sessions."}</p><div class="row"><button class="btn sm pri" data-a="natRemindOn">Turn on</button><button class="btn sm" data-a="natRemindNo">Not now</button></div></div>`}
 
 /* ---------- actions ---------- */
 const ij=b=>({i:+b.dataset.i,j:+b.dataset.j});
@@ -1211,7 +1264,7 @@ const A={
   startEmpty:()=>startSession(cur(),null,null),
   resume:b=>{const s=S.sessions[b.dataset.id]||S.live;if(!s)return;S.live=s;S.cid=s.cid;S._last={};go('workout')},
   minimize:()=>{saveSession(S.live,true);const c=S.clients[S.live.cid];if(mode!=='client'&&c&&c.self){go('home',{htab:'me'});return}go(mode==='client'?'chome':'client',{cid:S.live.cid})},
-  chk:b=>{const{i,j}=ij(b),s=S.live,e=s.exercises[i],x=e.sets[j];
+  chk:b=>{const{i,j}=ij(b),s=S.live,e=s.exercises[i],x=e.sets[j];Nat.haptic(x.done?'light':'heavy');
     if(!x.done){const p=ph(s,e,j);if(x.aw===''&&p.w)x.aw=String(num(p.w)||'');const f=e.type==='time'?'at':'ar';if(x[f]==='')x[f]=String(parseInt(e.type==='time'?p.t:p.r)||'')}
     x.done=!x.done;const g=groups(s.exercises)[i];if(x.done&&(!g||g.last))startRest();saveSession(s);render()},
   cd:b=>{const{i,j}=ij(b),s=S.live,e=s.exercises[i],x=e.sets[j];unlock();
@@ -1223,7 +1276,7 @@ const A={
   wMove:b=>{const a=S.live.exercises,i=+b.dataset.i,k=i+ +b.dataset.k;if(k<0)return;[a[i],a[k]]=[a[k],a[i]];S.cd=null;saveSession(S.live);render()},
   wDel:async b=>{const i=+b.dataset.i,e=S.live.exercises[i];if(!await ask(`Remove ${e.name||'this exercise'} from today's workout?`,'Remove','d'))return;S.live.exercises.splice(i,1);S.cd=null;saveSession(S.live);render()},
   restMenu:()=>sheet(`<h3>Rest timer</h3><p class="note">Starts when you tick a set done and beeps when rest is over.</p><div class="pick">${[0,45,60,90,120,150,180].map(v=>`<button type="button" data-a="restSet" data-k="${v}">${v?fDur(v*1000)+(v===restSecs?' · on':''):'Off'+(restSecs?'':' · current')}</button>`).join('')}</div><div class="row end" style="margin-top:14px"><button class="btn" data-a="mClose">Close</button></div>`),
-  restSet:b=>{restSecs=+b.dataset.k;try{localStorage.setItem(RKEY,String(restSecs))}catch(e){}if(!restSecs)S.rest=null;closeSheet();const el=document.getElementById('restbox');if(el)el.innerHTML=restBox();toast(restSecs?'Rest timer: '+fDur(restSecs*1000):'Rest timer off')},
+  restSet:b=>{restSecs=+b.dataset.k;if(restSecs&&NATIVE)Nat.notifyOK(true);try{localStorage.setItem(RKEY,String(restSecs))}catch(e){}if(!restSecs)S.rest=null;closeSheet();const el=document.getElementById('restbox');if(el)el.innerHTML=restBox();toast(restSecs?'Rest timer: '+fDur(restSecs*1000):'Rest timer off')},
   restAdj:b=>{if(!S.rest)return;S.rest.end=Math.max(Date.now()+1000,S.rest.end+ +b.dataset.k*1000);tick()},
   restSkip:()=>{S.rest=null;const el=document.getElementById('restbox');if(el)el.innerHTML=restBox()},
   wAlt:b=>{const i=+b.dataset.i,k=+b.dataset.k,s=S.live,e=s.exercises[i],a=e.alts[k];
@@ -1251,7 +1304,7 @@ const A={
   switchDay:b=>{const c=S.clients[S.live.cid],p=c.programs.find(x=>x.id===b.dataset.p),d=fixDay(cl(p.days.find(x=>x.id===b.dataset.d)));const s=S.live;
     s.exercises=s.exercises.filter(e=>e.sets.some(x=>x.done)).concat(d.exercises.map(toLive));s.warmup=cl(d.warmup||[]);s.cooldown=cl(d.cooldown||[]);s.dayName=d.name;s.did=d.id;s.pid=p.id;S.cd=null;closeSheet();saveSession(s);render();toast('Switched to '+d.name)},
   finish:async()=>{const k=counts(S.live);if(!await ask(`Finish workout? ${k.d} of ${k.t} sets logged.`,'Finish'))return;
-    const s=S.live;s.end=Date.now();s.status='done';saveSession(s,true);S.live=null;S.cd=null;S.rest=null;
+    const s=S.live;s.end=Date.now();s.status='done';saveSession(s,true);S.live=null;S.cd=null;S.rest=null;Nat.haptic('done');Nat.cancel([9001,9002]);Nat.health(s);
     const c=S.clients[s.cid],p=c&&(c.programs||[]).find(x=>x.id===s.pid),d=p&&p.days.find(x=>x.id===s.did);
     if(mode==='client'){go('chome',{open:s.id});summary(s);return}
     if(d&&s.exercises.length&&sig(d.exercises)!==sig(s.exercises)&&await ask(`You changed ${d.name} today. Keep those changes for next time?`,'Save to program')){
@@ -1289,9 +1342,14 @@ const A={
     const {data}=await sb.auth.getSession();if(data.session)trainerStart(data.session.user)},
   installHelp:()=>sheet(`<h3>Add to home screen</h3><p class="note"><b>iPhone:</b> open this page in Safari, tap the Share button, then <b>Add to Home Screen</b>.</p><p class="note"><b>Android:</b> in Chrome, tap the ⋮ menu, then <b>Add to Home screen</b> or <b>Install app</b>.</p><p class="note">Trainvo then opens full screen with its own icon.</p><div class="row end" style="margin-top:14px"><button class="btn pri" data-a="mClose">Got it</button></div>`),
   guide:b=>guideSheet(b.dataset.k||'trainer'),guideWho:b=>guideSheet(b.dataset.k),
+  natRemind:async()=>{const r=Nat.remind()||{on:false,hour:8};await Nat.setRemind(!r.on,r.hour);closeSheet();toast(Nat.remind()&&Nat.remind().on?'Reminders on':'Reminders off');render()},
+  natHour:async b=>{await Nat.setRemind(true,+b.dataset.k);closeSheet();toast('Reminders at '+b.textContent);render()},
+  natRemindOn:async()=>{const ok=await Nat.setRemind(true,8);if(ok)toast('Reminders on at 8 AM. Change the time in the menu');render()},
+  natRemindNo:()=>{ls.set(RK,{on:false,hour:8});render()},
+  natHealth:async()=>{const ok=await Nat.setHealth(!Nat.healthOn());closeSheet();if(ok)toast(Nat.healthOn()?'Apple Health on':'Apple Health off')},
   tipX:()=>{ls.set('trainvo.tip.wk',1);render()},
   welcomeX:b=>{ls.set('trainvo.welcome.'+b.dataset.k,1);render()},welcomeGo:b=>{ls.set('trainvo.welcome.'+b.dataset.k,1);render();guideSheet(b.dataset.k)},
-  cMenu:()=>sheet(`<h3>Options</h3><div class="pick"><button type="button" data-a="guide" data-k="client">How to use Trainvo<small>Signing in, workouts, food and more</small></button><a class="pickl" href="support.html" target="_blank" rel="noopener">Help &amp; support<small>Common questions</small></a><button type="button" data-a="privacy">Privacy &amp; terms</button>${ls.get('trainvo.preview')?'':'<button type="button" data-a="cDelMe">Delete my data<small>Removes what you logged and signs you out</small></button>'}${ls.get('trainvo.preview')?'<button type="button" data-a="cOut">Back to trainer view<small>You were previewing as this client</small></button>':''}<button type="button" data-a="installHelp">Add Trainvo to your home screen</button><button type="button" data-a="cOut">Sign out<small>You can sign back in with your name</small></button></div><div class="row end" style="margin-top:14px"><button class="btn" data-a="mClose">Close</button></div>`),
+  cMenu:()=>sheet(`<h3>Options</h3><div class="pick"><button type="button" data-a="guide" data-k="client">How to use Trainvo<small>Signing in, workouts, food and more</small></button><a class="pickl" href="${WEB}support.html" target="_blank" rel="noopener">Help &amp; support<small>Common questions</small></a><button type="button" data-a="privacy">Privacy &amp; terms</button>${ls.get('trainvo.preview')?'':'<button type="button" data-a="cDelMe">Delete my data<small>Removes what you logged and signs you out</small></button>'}${ls.get('trainvo.preview')?'<button type="button" data-a="cOut">Back to trainer view<small>You were previewing as this client</small></button>':''}${nativeRows()}${NATIVE?'':'<button type="button" data-a="installHelp">Add Trainvo to your home screen</button>'}<button type="button" data-a="cOut">Sign out<small>You can sign back in with your name</small></button></div><div class="row end" style="margin-top:14px"><button class="btn" data-a="mClose">Close</button></div>`),
   cOut:async()=>{if(unsaved()&&!await ask(`${unsaved()} changes haven't saved yet. Sign out anyway and lose them?`,'Sign out','d'))return;ls.del(obKey);ls.del(snapKey());ls.del(TKEY);ls.del('trainvo.preview');location.reload()},
   copyMsg:()=>copyText(S.msg,'msgbox'),
   cMsgSend:()=>{const s=S.sessions[S.sumId];const v=(S.cmsg||'').trim();closeSheet();if(!s||!v){return}s.msg=v;s.msgAt=Date.now();saveSession(s,true);render();toast('Sent to your trainer')},
@@ -1319,9 +1377,9 @@ const A={
     <p><b>What Trainvo stores:</b> names, workout programs and logs, messages, and, if used, food logs and body measurements.</p>
     <p><b>Who can see it:</b> a client's data is visible to that client and their own trainer. Trainers can't see each other's clients. The Trainvo owner can access the database to run and fix the app, and doesn't look at people's data otherwise.</p>
     <p><b>How it's protected:</b> data is sent encrypted and stored with Supabase in the US. Each trainer's data is locked to their account, clients sign in with their name and a PIN, and wrong PINs lock after 5 tries.</p>
-    <p><b>Food lookups:</b> food searches and scanned barcode numbers are sent to the USDA food database and Open Food Facts to find nutrition info. Nothing else goes with them. When you scan, the camera picture stays on your phone and only the barcode number is sent.</p><p><b>What Trainvo doesn't do:</b> no ads, and your data is never sold or shared with anyone else.</p>
+    <p><b>Food lookups:</b> food searches and scanned barcode numbers are sent to the USDA food database and Open Food Facts to find nutrition info. Nothing else goes with them. When you scan, the camera picture stays on your phone and only the barcode number is sent.</p><p><b>iPhone app:</b> if you turn on Apple Health, your own finished workouts are saved there as Strength Training. Trainvo never reads your Health data. The camera is only used to scan barcodes, and reminders are scheduled on your phone.</p><p><b>What Trainvo doesn't do:</b> no ads, and your data is never sold or shared with anyone else.</p>
     <p><b>Deleting:</b> clients can tap Options, then Delete my data. Trainers can delete their account, which removes all of their clients' data too. A trainer can also delete any single client.</p>
-    <p><b>Questions:</b> ask your trainer, or email <b>trainvo.team@gmail.com</b>.</p><p><a href="privacy.html" target="_blank" rel="noopener">Full privacy policy</a> · <a href="terms.html" target="_blank" rel="noopener">Terms of service</a> · <a href="support.html" target="_blank" rel="noopener">Support</a></p>
+    <p><b>Questions:</b> ask your trainer, or email <b>trainvo.team@gmail.com</b>.</p><p><a href="${WEB}privacy.html" target="_blank" rel="noopener">Full privacy policy</a> · <a href="${WEB}terms.html" target="_blank" rel="noopener">Terms of service</a> · <a href="${WEB}support.html" target="_blank" rel="noopener">Support</a></p>
     <p class="note">Last updated ${esc(fShort(new Date(2026,11,19).getTime()))}, 2026.</p></div><div class="row end" style="margin-top:14px"><button class="btn pri" data-a="mClose">Close</button></div>`,true),
   delAcct:async()=>{const v=await askText('Type DELETE to remove your account and all your clients\' data. This can\'t be undone.','','Delete forever');if((v||'').trim().toUpperCase()!=='DELETE')return;
     const r=await sb.rpc('delete_my_trainer_account');if(r.error||r.data.error){toast("Couldn't delete. Try again");return}ls.del(obKey);ls.del(snapKey());await sb.auth.signOut();location.reload()},
@@ -1331,7 +1389,7 @@ const A={
     const tok=(crypto.randomUUID&&crypto.randomUUID())||'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>Math.floor(Math.random()*16).toString(16));S.ctok=S.ctok||{};S.ctok[c.id]=tok;
     enqueue('p'+c.id,{t:'rpin',id:c.id,tok});closeSheet();toast('PIN reset')},
   tAccess:()=>{const c=cur();S.access=S.access||{};const on=S.access[c.id]===false;S.access[c.id]=on;enqueue('a'+c.id,{t:'acc',id:c.id,on});closeSheet();toast(on?'Access on':`${c.name} can't sign in now`)},
-  acct:()=>sheet(`<h3>${S.me?esc(S.me):'Your account'}</h3><p class="note">Your clients and sessions are private to you. Other trainers using Trainvo only see their own.</p><div class="pick"><button type="button" data-a="guide" data-k="trainer">How to use Trainvo<small>Quick guide for you and your clients</small></button>${S.admin?'<button type="button" data-a="invites">Invite a trainer<small>Make an invite code and see who joined</small></button>':''}<button type="button" data-a="backup">Download backup<small>${(()=>{const t=ls.get('trainvo.lastBackup.'+S.uid);return t?'Last backup '+fShort(t):'Never backed up'})()} · one file with all your data</small></button><button type="button" data-a="restore">Restore from a backup</button><a class="pickl" href="support.html" target="_blank" rel="noopener">Help &amp; support<small>Common questions and how to reach us</small></a><button type="button" data-a="privacy">Privacy &amp; terms</button><button type="button" data-a="delAcct">Delete my account<small>Removes you and all your clients\' data</small></button><button type="button" data-a="newPw">Change password</button><button type="button" data-a="installHelp">Add Trainvo to your home screen</button><button type="button" data-a="tOut">Sign out${unsaved()?' <small>'+unsaved()+' changes not saved yet</small>':''}</button></div><div class="row end" style="margin-top:14px"><button class="btn pri" data-a="mClose">Done</button></div>`),
+  acct:()=>sheet(`<h3>${S.me?esc(S.me):'Your account'}</h3><p class="note">Your clients and sessions are private to you. Other trainers using Trainvo only see their own.</p><div class="pick"><button type="button" data-a="guide" data-k="trainer">How to use Trainvo<small>Quick guide for you and your clients</small></button>${S.admin?'<button type="button" data-a="invites">Invite a trainer<small>Make an invite code and see who joined</small></button>':''}<button type="button" data-a="backup">Download backup<small>${(()=>{const t=ls.get('trainvo.lastBackup.'+S.uid);return t?'Last backup '+fShort(t):'Never backed up'})()} · one file with all your data</small></button><button type="button" data-a="restore">Restore from a backup</button><a class="pickl" href="${WEB}support.html" target="_blank" rel="noopener">Help &amp; support<small>Common questions and how to reach us</small></a><button type="button" data-a="privacy">Privacy &amp; terms</button><button type="button" data-a="delAcct">Delete my account<small>Removes you and all your clients\' data</small></button><button type="button" data-a="newPw">Change password</button>${nativeRows()}${NATIVE?'':'<button type="button" data-a="installHelp">Add Trainvo to your home screen</button>'}<button type="button" data-a="tOut">Sign out${unsaved()?' <small>'+unsaved()+' changes not saved yet</small>':''}</button></div><div class="row end" style="margin-top:14px"><button class="btn pri" data-a="mClose">Done</button></div>`),
   forgot:()=>{S.mText=S.auth.email||'';sheet(`<form data-s="forgotGo"><h3>Reset password</h3><p class="note">We'll email you a link to set a new password.</p><input type="email" data-f="mtext" value="${esc(S.mText)}" placeholder="Email" required><div class="row end" style="margin-top:12px"><button type="button" class="btn" data-a="mClose">Cancel</button><button class="btn pri">Send link</button></div></form>`)},
   forgotGo:async()=>{const r=await sb.auth.resetPasswordForEmail(S.mText.trim(),{redirectTo:SITE});closeSheet();toast(r.error?"Couldn't send it. Try again in a minute":'Check your email for the reset link')},
   newPw:()=>{S.mText='';sheet(`<form data-s="newPwGo"><h3>${S.recover?'Set a new password':'Change password'}</h3><input type="password" data-f="mtext" minlength="6" placeholder="New password (6+ characters)" autocomplete="new-password" required><div class="row end" style="margin-top:12px"><button type="button" class="btn" data-a="mClose">Cancel</button><button class="btn pri">Save</button></div></form>`)},
@@ -1434,7 +1492,7 @@ function scanSheet(msg,cam){S.nf.code=S.nf.code||'';sheet(`<form data-s="nScanTy
   <label for="ncode">Or type the numbers under the barcode</label><div class="qrow"><input id="ncode" inputmode="numeric" data-f="ncode" value="${esc(S.nf.code)}" placeholder="e.g. 049000028911" autocomplete="off"><button class="btn">Look up</button></div>
   <p class="note">Works for packaged foods. For fresh food, search instead.</p>
   <div class="row end" style="margin-top:12px"><button type="button" class="btn" data-a="nAdd2">Back</button></div></form>`,true)}
-async function scanOpen(){const md=navigator.mediaDevices;if(!md||!md.getUserMedia){scanSheet("This browser can't use the camera here.",false);return}
+async function scanOpen(){if(NATIVE)return Nat.scan();const md=navigator.mediaDevices;if(!md||!md.getUserMedia){scanSheet("This browser can't use the camera here.",false);return}
   scanSheet('Starting camera…',true);
   try{const st=await md.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
     const v=document.getElementById('scanv');if(!v){st.getTracks().forEach(t=>t.stop());return}scanS=st;v.srcObject=st;await v.play().catch(()=>{});
@@ -1527,7 +1585,7 @@ async function checkUpdate(){if(location.protocol!=='https:'||S.updReady)return;
   if(m&&m[1]!==APP_VER){S.updReady=true;showUpd()}}catch(e){}}
 function showUpd(){if(document.getElementById('upd'))return;const d=document.createElement('div');d.id='upd';d.innerHTML='<span>A new version of Trainvo is ready</span><button data-a="doUpdate">Refresh</button>';document.body.appendChild(d)}
 setTimeout(checkUpdate,8000);setInterval(checkUpdate,30*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(e=>console.warn(e));
+if('serviceWorker' in navigator&&location.protocol==='https:')(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())||navigator.serviceWorker.register('sw.js').catch(e=>console.warn(e));
 }
 </script>
 </body>
