@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trainvo stick figure preview</title>
+<style>
+body{margin:0;font-family:Inter,system-ui,-apple-system,sans-serif;background:#f4f5f8;color:#1c2030}
+h1{font-size:22px;margin:20px 16px 4px}p{margin:0 16px 14px;color:#5b6275}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;padding:0 16px 24px}
+.card{background:#fff;border-radius:14px;padding:10px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.card b{display:block;font-size:15px;margin-top:4px}.card span{font-size:13px;color:#5b6275}
+@media(prefers-color-scheme:dark){body{background:#111318;color:#eef0f5}.card{background:#1b1e26}:root{--stk-ink:#eef0f5;--stk-eq:#4a5060;--stk-prop:#7d97ff}p,.card span{color:#9aa1b2}}
+</style></head><body>
+<h1>Stick figure exercise demos</h1>
+<p>First batch of 12 movement patterns. Each one covers many exercises in the library.</p>
+<div class="grid" id="g"></div>
+<script src="stick.js"></script>
+<script>
+const items=[['squat','Squat','Goblet squat, back squat, leg press'],['hinge','Hip hinge','Romanian deadlift, deadlift, good morning'],['lunge','Lunge','Split squat, reverse lunge, Bulgarian split squat'],['pushup','Push-up','Push-up, incline and decline push-up'],['bench','Bench press','Barbell, dumbbell and incline press'],['press','Overhead press','Barbell and dumbbell shoulder press'],['row','Bent-over row','Dumbbell row, barbell row, T-bar row'],['pulldown','Lat pulldown','Pulldown, close grip pulldown'],['curl','Biceps curl','Dumbbell, barbell, hammer curl'],['thrust','Hip thrust','Hip thrust, glute bridge'],['crunch','Crunch','Crunch, sit-up, cable crunch'],['walk','Walk','Treadmill walk, incline walk, jog']];
+const g=document.getElementById('g');items.forEach(([k,n,d])=>{const c=document.createElement('div');c.className='card';c.innerHTML=`<div class="a"></div><b>${n}</b><span>${d}</span>`;g.appendChild(c);STICK.play(c.querySelector('.a'),k,{label:n})});
+</script></body></html>
