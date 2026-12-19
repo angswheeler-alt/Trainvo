@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Trainvo</title>
-<meta name="trainvo-version" content="2026-12-19.22">
+<meta name="trainvo-version" content="2026-12-19.23">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1a32c9">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -28,6 +28,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 h1,h2,h3,h4{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
 button{font:inherit;color:inherit;cursor:pointer}
+html,body{touch-action:pan-x pan-y}button,a,input,select,textarea,label,[data-a]{touch-action:manipulation}
 input,textarea,select{font:inherit;font-size:16px;color:var(--ink);background:var(--fld);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .wrap{max-width:760px;margin:0 auto;padding:0 16px}
@@ -995,6 +996,8 @@ function wEx(s,e,i){const tm=e.type==='time';const L=lastFor(s.cid,e.name,s.id);
     ${e.rpe?`<input inputmode="decimal" data-f="rpe" data-i="${i}" data-j="${j}" value="${esc(x.rpe||'')}" placeholder="–" aria-label="RPE, set ${j+1}">`:''}${tm?`<button class="cd${run?' run':''}" data-a="cd" data-i="${i}" data-j="${j}">${run?'Stop':'Start'}</button>`:''}<button class="chk" data-a="chk" data-i="${i}" data-j="${j}" aria-label="Mark set ${j+1} done">✓</button></div>`}).join('')}</div>
   <div class="row"><button class="btn sm" data-a="wSetAdd" data-i="${i}">+ Set</button><button class="btn sm" data-a="wSetDel" data-i="${i}">− Set</button><button class="btn sm" data-a="wRest" data-i="${i}">⏱ ${e.rest?fSecs(e.rest):'Rest'}</button><button class="btn sm" data-a="wType" data-i="${i}">${tm?'Make it reps':'Make it timed'}</button>${tm?'':`<button class="btn sm" data-a="plates" data-i="${i}">Plates</button>`}<button class="btn sm" data-a="wRpe" data-i="${i}">${e.rpe?'Hide RPE':'RPE'}</button></div></section>`}
 
+// No pinch or double-tap zoom (iOS ignores user-scalable=no in Safari, so block its gesture events too)
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
 function render(){setTimeout(setSync,0);const f={home,client,editor,import:importV,workout,chome}[S.view]||home;document.body.dataset.view=S.view||'home';app.innerHTML=(S.demo?demoBar():'')+f();tick();setTimeout(mountFigs,0);tabHints();if(NATIVE&&(mode==='client'||mode==='db'))Nat.planSoon()}
 function tabHints(){document.querySelectorAll('.tabs').forEach(t=>{const upd=()=>{const m=t.scrollWidth>t.clientWidth+4;t.classList.toggle('tmore',m);t.classList.toggle('tend',!m||t.scrollLeft+t.clientWidth>=t.scrollWidth-4)};const on=t.querySelector('.on');if(on&&t.scrollWidth>t.clientWidth)t.scrollLeft=Math.max(0,on.offsetLeft-t.clientWidth/2+on.offsetWidth/2);upd();if(!t.dataset.h){t.dataset.h=1;t.addEventListener('scroll',upd,{passive:true})}})}
 addEventListener('resize',()=>tabHints());
