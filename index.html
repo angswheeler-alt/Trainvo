@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Trainvo</title>
-<meta name="trainvo-version" content="2026-12-19.17">
+<meta name="trainvo-version" content="2026-12-19.18">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1a32c9">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -1121,8 +1121,8 @@ const STICK = (() => {
   // Pattern library. scene() draws equipment behind the figure; prop() draws what the hands hold.
   const P = {
     squat: { kf: [
-      { ...stand, hands: [[s0[0] + 13, s0[1] + 12]] },
-      { hip: [78, 150], t: 150, feet: F, hands: [[118, 120]] }],
+      { ...stand, hands: [[s0[0] + 18, s0[1] + 6]], elbow: -1 },
+      { hip: [78, 150], t: 150, feet: F, hands: [[120, 116]], elbow: -1 }],
       prop: 'db1' },
     hinge: { kf: [
       { ...stand },
@@ -1143,7 +1143,7 @@ const STICK = (() => {
       { hip: [114, 140], t: -90, feet: [[152, G - 2], [156, G - 2]], knee: 1, hands: [[94, 125]], elbow: -1, foot: 90 }],
       prop: 'bar', scene: 'benchFlat' },
     press: { kf: [
-      { ...stand, hands: [[s0[0] + 9, s0[1] + 2]], elbow: -1 },
+      { ...stand, hands: [[s0[0] + 12, s0[1] - 8]], elbow: -1 },
       { ...stand, hands: [[s0[0] + 1, s0[1] - 49]], elbow: -1 }],
       prop: 'bar' },
     row: { kf: [
@@ -1159,8 +1159,8 @@ const STICK = (() => {
       { ...stand, arms: [[10, 160]] }],
       prop: 'db1' },
     thrust: { kf: [
-      { hip: [102, 176], sho: [64, 150], feet: [[142, G - 2], [146, G - 2]], knee: 1, hands: [[100, 164]], elbow: 1 },
-      { hip: [104, 146], sho: [64, 148], feet: [[142, G - 2], [146, G - 2]], knee: 1, hands: [[102, 134]], elbow: 1 }],
+      { hip: [102, 176], sho: [64, 150], feet: [[142, G - 2], [146, G - 2]], knee: 1, hands: [[100, 164]], elbow: -1 },
+      { hip: [104, 146], sho: [64, 148], feet: [[142, G - 2], [146, G - 2]], knee: 1, hands: [[102, 134]], elbow: -1 }],
       prop: 'hipbar', scene: 'benchLow' },
     crunch: { kf: [
       { hip: [112, G - 6], t: -90, feet: [[150, G - 2], [154, G - 2]], knee: 1, hands: 'head' },

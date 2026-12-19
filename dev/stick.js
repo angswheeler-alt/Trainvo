@@ -1,7 +1,4 @@
-/* Trainvo stick-figure exercise animations.
-   Side view, facing right. Each pattern is a list of keyframe poses; the figure eases between them.
-   A pose gives the hip position, the torso direction (or the shoulder position), and targets for the
-   ankles and wrists; two-bone IK places the knees and elbows. */
+/* Trainvo stick-figure exercise animations (copy of the version in index.html). */
 const STICK = (() => {
   const G = 188;                                   // floor line
   const L = { torso: 46, neck: 7, head: 8, th: 36, sh: 34, ua: 26, fa: 24, foot: 11 };
@@ -74,8 +71,8 @@ const STICK = (() => {
   // Pattern library. scene() draws equipment behind the figure; prop() draws what the hands hold.
   const P = {
     squat: { kf: [
-      { ...stand, hands: [[s0[0] + 13, s0[1] + 12]] },
-      { hip: [78, 150], t: 150, feet: F, hands: [[118, 120]] }],
+      { ...stand, hands: [[s0[0] + 18, s0[1] + 6]], elbow: -1 },
+      { hip: [78, 150], t: 150, feet: F, hands: [[120, 116]], elbow: -1 }],
       prop: 'db1' },
     hinge: { kf: [
       { ...stand },
@@ -92,17 +89,17 @@ const STICK = (() => {
               { hip: hp(dn), t: 90 + dn, feet: [an, [an[0] + 3, an[1]]], hands: [hand, [hand[0] + 3, hand[1]]], foot: 10, elbow: -1 }];
     })() },
     bench: { kf: [
-      { hip: [114, 140], t: -90, feet: [[152, G - 2], [156, G - 2]], knee: 1, hands: [[70, 92]], elbow: 1, foot: 90 },
-      { hip: [114, 140], t: -90, feet: [[152, G - 2], [156, G - 2]], knee: 1, hands: [[74, 132]], elbow: 1, foot: 90 }],
+      { hip: [114, 140], t: -90, feet: [[152, G - 2], [156, G - 2]], knee: 1, hands: [[78, 88]], elbow: -1, foot: 90 },
+      { hip: [114, 140], t: -90, feet: [[152, G - 2], [156, G - 2]], knee: 1, hands: [[94, 125]], elbow: -1, foot: 90 }],
       prop: 'bar', scene: 'benchFlat' },
     press: { kf: [
-      { ...stand, hands: [[s0[0] + 9, s0[1] + 2]], elbow: -1 },
+      { ...stand, hands: [[s0[0] + 12, s0[1] - 8]], elbow: -1 },
       { ...stand, hands: [[s0[0] + 1, s0[1] - 49]], elbow: -1 }],
       prop: 'bar' },
     row: { kf: [
       { hip: [86, HS + 8], t: 110, feet: F, hands: 'hang' },
       { hip: [86, HS + 8], t: 110, feet: F, hands: [[120, 132]], elbow: 1 }],
-      prop: 'db1' },
+      prop: 'bar' },
     pulldown: { kf: [
       { hip: [88, 146], t: 188, feet: [[132, G - 2], [136, G - 2]], knee: 1, hands: [[96, 48]], elbow: -1 },
       { hip: [88, 146], t: 194, feet: [[132, G - 2], [136, G - 2]], knee: 1, hands: [[100, 100]], elbow: -1 }],
@@ -112,8 +109,8 @@ const STICK = (() => {
       { ...stand, arms: [[10, 160]] }],
       prop: 'db1' },
     thrust: { kf: [
-      { hip: [102, 176], sho: [64, 150], feet: [[142, G - 2], [146, G - 2]], knee: 1, hands: [[100, 164]], elbow: 1 },
-      { hip: [104, 146], sho: [64, 148], feet: [[142, G - 2], [146, G - 2]], knee: 1, hands: [[102, 134]], elbow: 1 }],
+      { hip: [102, 176], sho: [64, 150], feet: [[142, G - 2], [146, G - 2]], knee: 1, hands: [[100, 164]], elbow: -1 },
+      { hip: [104, 146], sho: [64, 148], feet: [[142, G - 2], [146, G - 2]], knee: 1, hands: [[102, 134]], elbow: -1 }],
       prop: 'hipbar', scene: 'benchLow' },
     crunch: { kf: [
       { hip: [112, G - 6], t: -90, feet: [[150, G - 2], [154, G - 2]], knee: 1, hands: 'head' },
@@ -181,10 +178,10 @@ const STICK = (() => {
     const pat = P[name]; if (!pat) return () => {};
     const period = opts.period || pat.period || 2600;
     el.innerHTML = `<svg viewBox="0 0 200 200" role="img" aria-label="${opts.label || name} animation" style="width:100%;height:auto;display:block"></svg>`;
-    const svg = el.firstChild; let raf = 0, t0 = performance.now(), stopped = false;
+    const svg = el.firstChild; let raf = 0, t0 = 0, stopped = false;
     const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const tick = now => { if (stopped) return; svg.innerHTML = frame(name, ((now - t0) % period) / period); if (!reduce) raf = requestAnimationFrame(tick); };
-    tick(t0);
+    tick(performance.now());
     return () => { stopped = true; cancelAnimationFrame(raf); };
   }
   return { play, frame, patterns: Object.keys(P) };
