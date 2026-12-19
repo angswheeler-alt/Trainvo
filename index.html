@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Trainvo</title>
-<meta name="trainvo-version" content="2026-12-19.6">
+<meta name="trainvo-version" content="2026-12-19.7">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1a32c9">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -59,6 +59,11 @@ input,textarea,select{font:inherit;font-size:16px;color:var(--ink);background:va
 img.loading{background:var(--fld);min-height:80px}.phbig img{width:100%;border-radius:12px}.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cmp figure{margin:0}.cmp img{width:100%;border-radius:10px}.cmp figcaption{color:var(--mute);font-size:13px;text-align:center}
 .tabs .dot{background:var(--hot);color:#fff;border-radius:999px;font-size:11px;padding:1px 6px;margin-inline-start:4px;vertical-align:middle}
 .vmic{margin:6px 0 10px}.vmic.on{background:var(--hot);color:#fff;border-color:var(--hot)}.vrow{border-top:1px solid var(--line);padding:10px 0}.vrow select{width:100%}
+.atth{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;font:inherit;color:var(--ink);font-size:18px;min-height:40px;cursor:pointer;padding:0}.att .dot{background:var(--hot);color:#fff;border-radius:999px;font-size:13px;font-weight:700;padding:2px 9px;line-height:1.3}
+.attr{display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:none;border:0;border-top:1px solid var(--line);padding:10px 0;font:inherit;color:var(--ink);cursor:pointer}.attr .ci{flex:1;display:flex;flex-direction:column}.attr small{color:var(--mute)}
+.qrbox{max-width:260px;margin:8px auto 0;background:#fff;padding:10px;border-radius:14px}.qrbox svg{width:100%;height:auto;display:block}
+.demobar{position:sticky;top:0;z-index:50;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#111;color:#fff;padding:8px 16px}.demobar span{flex:1 1 200px;font-size:14px}.demobar .btn{min-height:36px}.demobar .btn:not(.pri){color:#111;background:#fff}
+.demotry{margin-top:16px;border-top:1px solid var(--line);padding-top:14px;text-align:center}.demotry p{margin:0 0 8px;font-size:15px}
 .welcome{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--soft);border-radius:14px;padding:12px 14px;margin:10px 0}.welcome p{flex:1 1 220px;margin:0;font-size:15px}.welcome b{display:block}
 .guide h4{font-size:22px;margin:0}.guide details{background:var(--fld);border-radius:12px;margin:8px 0;padding:0 14px}.guide summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:600;list-style:none}.guide summary::-webkit-details-marker{display:none}.guide summary::after{content:"+";margin-inline-start:auto;font-size:22px;color:var(--mute)}.guide details[open] summary::after{content:"\2212"}
 .guide ol,.guide ul{margin:0 0 12px;padding-inline-start:20px;display:grid;gap:6px}.guide p{margin:0 0 10px}.guide code{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1px 5px;font-size:14px}
@@ -295,6 +300,7 @@ label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 <div id="modal" hidden></div>
 <div id="toast" role="status"></div>
 
+<script src="vendor/qrcode.js" defer></script>
 <script src="vendor/supabase.js"></script>
 <script>
 {
@@ -349,7 +355,7 @@ function obLoad(){obKey='trainvo.outbox.'+ident();OB=ls.get(obKey)||{}}
 function obSave(){if(obKey&&!ls.set(obKey,OB))toast('Phone storage is full. Stay on wifi until this saves.')}
 const unsaved=()=>Object.keys(OB).length;
 function setSync(){const n=unsaved();const t=!n?'Saved':flushing?'Saving…':`${n} unsaved · retrying`;document.querySelectorAll('.sync').forEach(el=>{el.textContent=t;el.classList.toggle('warn',n>0&&!flushing)})}
-function enqueue(k,op){delete OB[k];OB[k]=op;obSave();setSync();flush()}
+function enqueue(k,op){if(S.demo)return;delete OB[k];OB[k]=op;obSave();setSync();flush()}
 function runOp(o){switch(o.t){
   case'c':return sb.from('clients').upsert({id:o.id,data:o.data});
   case'dc':return sb.from('clients').delete().eq('id',o.id);
@@ -403,7 +409,7 @@ function delTpl(id){delete S.templates[id];enqueue('tp'+id,{t:'dtp',id})}
 function saveMeasure(m){S.measures=S.measures||{};S.measures[m.id]=m;if(mode==='db')enqueue('m'+m.id,{t:'m',id:m.id,cid:m.cid,by:m.by,data:cl(m)});else if(mode==='client')enqueue('m'+m.id,{t:'cm',id:m.id,tok:ctoken(),data:cl(m)})}
 function delMeasure(id){delete S.measures[id];if(mode==='db')enqueue('m'+id,{t:'dm',id});else if(mode==='client')enqueue('m'+id,{t:'cdm',id,tok:ctoken()})}
 const snapKey=()=>'trainvo.snap.'+ident();
-function snap(){ls.set(snapKey(),{clients:S.clients,sessions:S.sessions,access:S.access||{},templates:S.templates||{},measures:S.measures||{},nutriAll:S.nutriAll||{},entries:S.entries||{},at:Date.now()})}
+function snap(){if(S.demo)return;ls.set(snapKey(),{clients:S.clients,sessions:S.sessions,access:S.access||{},templates:S.templates||{},measures:S.measures||{},nutriAll:S.nutriAll||{},entries:S.entries||{},at:Date.now()})}
 async function loadTrainer(){const since=dkey(Date.now()-90*864e5);const [a,b,t,m,nu,en]=await Promise.all([sb.from('clients').select('id,data,client_access,client_token'),sb.from('sessions').select('id,data,by'),sb.from('templates').select('id,data'),sb.from('measures').select('id,data,by,client_id'),sb.from('nutrition').select('client_id,day,data').gte('day',since),sb.from('entries').select('id,client_id,kind,data,by,created_at')]);
   if(!en.error){const E={};(en.data||[]).forEach(r=>{E[r.id]={...r.data,id:r.id,cid:r.client_id,kind:r.kind,by:r.by,at:Date.parse(r.created_at)||Date.now()}});S.entries=E}
   if(nu.error)throw nu.error;const NA={};nu.data.forEach(r=>{(NA[r.client_id]=NA[r.client_id]||{})[r.day]={...r.data,day:r.day}});S.nutriAll=NA;
@@ -418,7 +424,7 @@ async function loadTrainer(){const since=dkey(Date.now()-90*864e5);const [a,b,t,
 async function trainerStart(user){S.uid=user.id;S.me=(user.user_metadata&&user.user_metadata.name)||'';
   try{const st=await sb.rpc('trainer_status');if(!st.error&&st.data){ls.set('trainvo.tstat.'+user.id,st.data);if(!st.data.active){sb.from('trainers').upsert({id:user.id,name:S.me}).then(()=>{});mode='pending';S.view='home';render();return}S.admin=!!st.data.admin}}
   catch(e){const c=ls.get('trainvo.tstat.'+user.id);if(c){if(!c.active){mode='pending';render();return}S.admin=!!c.admin}}
-  mode='db';obLoad();S.view=S.view==='workout'?'workout':'home';render();
+  mode='db';obLoad();S.tset=ls.get('trainvo.tset.'+user.id)||null;loadTset();S.view=S.view==='workout'?'workout':'home';render();
   try{await loadTrainer();if(S.me)sb.from('trainers').upsert({id:user.id,name:S.me}).then(()=>{})}
   catch(e){console.warn(e);const sn=ls.get(snapKey());if(sn){S.clients=sn.clients;S.sessions=sn.sessions;S.access=sn.access;S.templates=sn.templates||{};S.measures=sn.measures||{};S.nutriAll=sn.nutriAll||{};S.entries=sn.entries||{};applyOB();offline=true;toast("Offline. Showing what's saved on this phone")}else toast("Couldn't load your clients. Check your connection")}
   const a=activeSession();if(a&&!S.live)S.live=a;render();flush()}
@@ -430,10 +436,10 @@ async function clientLoad(tok){mode='client';obLoad();
   catch(e){const sn=ls.get(snapKey());if(sn&&sn.client){setClient(sn.client,Object.values(sn.sessions),Object.values(sn.measures||{}),Object.values(sn.nutri||{}),Object.values(sn.entries||{}));offline=true;return true}mode='out';throw e}
   if(r.data.error){ls.del(TKEY);mode='out';return false}
   setClient(r.data.client,r.data.sessions,r.data.measures,r.data.nutrition,r.data.entries);offline=false;ls.set(snapKey(),{client:S.clients[S.cid],sessions:S.sessions,measures:S.measures,nutri:S.nutri,entries:S.entries,at:Date.now()});return true}
-async function refresh(){if(document.hidden||unsaved()||['workout','editor','import'].includes(S.view)||document.querySelector('.sheet'))return;
+async function refresh(){if(S.demo)return;if(document.hidden||unsaved()||['workout','editor','import'].includes(S.view)||document.querySelector('.sheet'))return;
   try{if(mode==='db'){await loadTrainer();if(S.view==='home'||S.view==='client')render()}else if(mode==='client'){const t=ctoken();if(t&&await clientLoad(t)&&S.view==='chome')render()}}catch(e){console.warn(e)}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){flush();refresh()}});setInterval(refresh,45000);
-async function boot(){render();
+async function boot(){try{const jc=new URLSearchParams(location.search).get('join');if(jc&&/^[A-Za-z0-9]{4,12}$/.test(jc)&&!ctoken()){S.join={code:jc.toUpperCase(),first:'',last:''};if(sb)sb.rpc('join_info',{p_code:jc}).then(r=>{if(r.data&&r.data.name){S.join.name=r.data.name}else S.join.bad=true;render()})}}catch(e){}render();
   if(!sb){mode='out';S.err='Trainvo could not reach its server. Check your connection and reload.';render();return}
   sb.auth.onAuthStateChange((ev,session)=>{
     if(ev==='PASSWORD_RECOVERY'){S.recover=true;setTimeout(()=>A.newPw(),50)}
@@ -577,9 +583,22 @@ function liveBanner(){const a=activeSession();if(!a)return'';const c=S.clients[a
   return`<button class="live" data-a="resume" data-id="${esc(a.id)}"><span class="dot"></span><b>Workout in progress<br><small>${esc(c?c.name:'Client')} · ${esc(a.dayName)}</small></b><span class="tick" data-st="${a.start}">${fDur(Date.now()-a.start)}</span></button>`}
 function markRead(){const c=cur();if(!c)return;Object.values(S.sessions).forEach(s=>{if(s.cid===c.id&&s.msg&&!s.msgRead){s.msgRead=true;saveSession(s,true)}})}
 const unreadMsgs=cid=>Object.values(S.sessions).filter(s=>s.cid===cid&&s.msg&&!s.msgRead).length;
+// Who needs a nudge: inactive, low on sessions, unread messages, overdue check-in.
+function attention(){const now=Date.now(),day=864e5;const out=[];
+  sorted().forEach(c=>{const first=(c.name||'').split(' ')[0];const r=[];const last=doneSessions(c.id)[0];const um=unreadMsgs(c.id)+unread(c.id);
+    if(um)r.push({t:`${um} new message${um>1?'s':''}`,tab:'msgs',w:3});
+    if(c.joined==='qr'&&!(c.programs||[]).some(p=>p.days.length))r.push({t:'Joined with your QR code, needs a program',tab:'program',w:2});
+    const p=pkgInfo(c);if(p&&p.left<=0)r.push({t:'Out of sessions',tab:'program',w:3});else if(p&&p.left<=2)r.push({t:`${p.left} session${p.left===1?'':'s'} left`,tab:'program',w:2});
+    const ref=last?last.start:(c.created||now);const idle=Math.floor((now-ref)/day);if(idle>=7)r.push({t:last?`No workout in ${idle} days`:`No workouts yet (added ${idle} days ago)`,tab:'history',w:1});
+    const F=c.forms||{};if(F.checkin&&new Date().getDay()!==1){const got=entriesOf(c.id,'form').some(e=>e.form==='checkin'&&e.by==='client'&&(e.at||0)>=xWeek(now));if(!got&&new Date().getDay()>=4||!got&&new Date().getDay()===0)r.push({t:'Weekly check-in not in yet',tab:'msgs',w:1})}
+    if(F.intake&&!entriesOf(c.id,'form').some(e=>e.form==='intake'&&e.by==='client')&&now-F.intake>3*day)r.push({t:'Intake form not answered',tab:'msgs',w:1});
+    if(r.length)out.push({c,r,w:Math.max(...r.map(x=>x.w))})});
+  if(!out.length)return'';out.sort((a,b)=>b.w-a.w);const open=S.attOpen!==false;
+  return`<section class="card att" style="margin:12px 0"><button class="atth" data-a="attTog" aria-expanded="${open}"><b>Needs attention</b><span class="dot">${out.length}</span><span class="chev" style="margin-inline-start:auto">${open?'▾':'▸'}</span></button>
+  ${open?out.slice(0,12).map(({c,r})=>`<button class="attr" data-a="attGo" data-id="${esc(c.id)}" data-k="${r[0].tab}"><span class="av">${esc(initials(c.name))}</span><span class="ci"><b>${esc(c.name)}</b><small>${r.map(x=>esc(x.t)).join(' · ')}</small></span><span class="chev">›</span></button>`).join(''):''}</section>`}
 function clientCards(){const q=S.q.trim().toLowerCase();const list=sorted().filter(c=>!q||(c.name||'').toLowerCase().includes(q)||(c.goal||'').toLowerCase().includes(q));
   if(!list.length)return`<p class="note">No clients match “${esc(S.q)}”.</p>`;
-  return list.map(c=>{const l=doneSessions(c.id)[0];const um=unreadMsgs(c.id)+unread(c.id);const pk=pkgInfo(c);return`<button class="cc" data-a="openClient" data-id="${esc(c.id)}"><span class="av">${esc(initials(c.name))}</span><span class="ci"><b>${esc(c.name)}${um?' <span class="newb">'+um+' new message'+(um>1?'s':'')+'</span>':''}</b><small>${esc([c.goal,l?'Last trained '+fShort(l.start):'No sessions yet',pk&&pk.left<=2?(pk.left<=0?'Out of sessions':pk.left+' sessions left'):''].filter(Boolean).join(' · '))}</small></span><span class="chev">›</span></button>`}).join('')}
+  return list.map(c=>{const l=doneSessions(c.id)[0];const um=unreadMsgs(c.id)+unread(c.id);const pk=pkgInfo(c);return`<button class="cc" data-a="openClient" data-id="${esc(c.id)}"><span class="av">${esc(initials(c.name))}</span><span class="ci"><b>${esc(c.name)}${um?' <span class="newb">'+um+' new message'+(um>1?'s':'')+'</span>':''}</b><small>${esc([c.joined==='qr'&&!l?'Joined with QR':'',c.goal,l?'Last trained '+fShort(l.start):'No sessions yet',pk&&pk.left<=2?(pk.left<=0?'Out of sessions':pk.left+' sessions left'):''].filter(Boolean).join(' · '))}</small></span><span class="chev">›</span></button>`}).join('')}
 /* ---------- weekly plan ---------- */
 const dkey=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 const wk0=()=>S.wk||(S.wk=xWeek(Date.now()));
@@ -737,6 +756,24 @@ function chome(){if(S.needPinSetup)return cPinV();const c=cur();if(!c)return hom
 
   ${mine.length?'<h3 style="font-size:26px;margin:20px 0 10px">Your workouts</h3>'+mine.map(x=>histCard(x,true)).join(''):''}
   <p class="note" style="margin-top:20px">Your workouts go straight to ${c.trainer?esc(c.trainer.split(' ')[0]):'your trainer'} when you finish.</p></main>`}`}
+// Client joins a trainer by scanning the trainer's QR code (trainvo.app/?join=CODE)
+function joinV(){const J=S.join;const tn=J.name?esc(J.name.split(' ')[0]):'';
+  return`<main class="wrap" style="padding-top:40px;max-width:520px"><h1 style="font-size:52px;margin:0">Trainvo</h1>
+  <section class="card" style="margin-top:18px">${J.bad?`<h2 style="font-size:28px;margin:0 0 6px">This code doesn't work</h2><p class="note">It may have been turned off or replaced. Ask your trainer for their current QR code.</p><button class="btn" data-a="joinCancel">Go to sign in</button>`
+  :`<form data-s="joinGo"><h2 style="font-size:30px;margin:0 0 6px">${tn?`Join ${tn} on Trainvo`:'Join your trainer on Trainvo'}</h2><p class="note">${tn?esc(J.name)+' will':'Your trainer will'} see your workouts, plan your week and track your progress with you.</p>
+  <label for="jf">First name</label><input id="jf" data-f="jn" data-k="first" value="${esc(J.first||'')}" autocomplete="given-name" required>
+  <label for="jl">Last name</label><input id="jl" data-f="jn" data-k="last" value="${esc(J.last||'')}" autocomplete="family-name" required>
+  ${S.err?`<p class="err">${esc(S.err)}</p>`:''}<button class="btn pri big" style="margin-top:14px">Join${tn?' '+tn:''}</button>
+  <p class="note" style="margin-top:10px">Next you'll pick a 4-digit PIN. You sign in with your name and PIN, no email needed.</p></form>`}</section>
+  <div class="row" style="justify-content:center;margin-top:12px"><button class="link" data-a="joinCancel">I already have an account</button><a class="link" href="${WEB}privacy.html" target="_blank" rel="noopener">Privacy</a><a class="link" href="${WEB}terms.html" target="_blank" rel="noopener">Terms</a></div></main>`}
+function qrSvg(text){try{const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag({cellSize:6,margin:2,scalable:true})}catch(e){return''}}
+const joinUrl=code=>'https://trainvo.app/?join='+code;
+function qrSheet(){const T=S.tset||{};const code=T.code;
+  if(!code)return sheet(`<h3>Your QR code</h3><p class="note">Clients scan it with their phone camera, type their name, and they're added to your clients automatically. Print it, show it on your phone, or text the link.</p><p class="note">You can turn it off or get a new code anytime, and you can remove anyone who joins by mistake.</p><div class="row end" style="margin-top:12px"><button class="btn" data-a="mClose">Not now</button><button class="btn pri" data-a="qrOn">Turn on my QR code</button></div>`);
+  sheet(`<h3>Your QR code</h3><div class="qrbox">${qrSvg(joinUrl(code))}</div><p style="text-align:center;margin:6px 0 0"><b>Code: ${esc(code)}</b></p><p class="note" style="text-align:center">Clients scan this with their phone camera, then type their name. They show up in your clients with a "Joined with QR" note.</p>
+  <div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn" data-a="qrShare">Share link</button><button class="btn" data-a="qrSave">Save image</button></div>
+  <div class="row" style="justify-content:center;margin-top:8px"><button class="link" data-a="qrReset">Get a new code</button><button class="link danger" data-a="qrOff">Turn off</button></div><div class="row end" style="margin-top:8px"><button class="btn pri" data-a="mClose">Done</button></div>`,true)}
+async function loadTset(){if(!sb||!S.uid)return;try{const r=await sb.from('trainers').select('join_code,cal_token,settings').eq('id',S.uid).maybeSingle();if(r.data)S.tset={code:r.data.join_code,cal:r.data.cal_token,settings:r.data.settings||{}};ls.set('trainvo.tset.'+S.uid,S.tset)}catch(e){}}
 function authV(){const a=S.auth||(S.auth={tab:'client',signup:false,email:'',pw:'',name:'',first:'',last:'',trainer:'',amb:false,code:'',pin:'',needPin:false});
   const tabs=`<div class="seg" style="margin:0 0 14px"><button type="button" class="${a.tab==='client'?'on':''}" data-a="authTab" data-k="client">I'm a client</button><button type="button" class="${a.tab==='trainer'?'on':''}" data-a="authTab" data-k="trainer">I'm a trainer</button></div>`;
   const body=a.tab==='client'?`<form data-s="clientLogin"><p class="note">Type your name the way your trainer has it.</p>
@@ -750,7 +787,7 @@ function authV(){const a=S.auth||(S.auth={tab:'client',signup:false,email:'',pw:
     <label for="ae">Email</label><input id="ae" type="email" data-f="au" data-k="email" value="${esc(a.email)}" autocomplete="email" required>
     <label for="ap">Password</label><input id="ap" type="password" data-f="au" data-k="pw" value="${esc(a.pw)}" autocomplete="${a.signup?'new-password':'current-password'}" minlength="6" required>
     <button class="btn pri big" style="margin-top:18px">${a.signup?'Create trainer account':'Sign in'}</button>
-    <div class="row" style="justify-content:center;margin-top:8px"><button type="button" class="link" data-a="authMode">${a.signup?'Have an account? Sign in':'New trainer? Create an account'}</button>${a.signup?'':'<button type="button" class="link" data-a="forgot">Forgot password?</button>'}</div></form>`;
+    <div class="row" style="justify-content:center;margin-top:8px"><button type="button" class="link" data-a="authMode">${a.signup?'Have an account? Sign in':'New trainer? Create an account'}</button>${a.signup?'':'<button type="button" class="link" data-a="forgot">Forgot password?</button>'}</div></form><div class="demotry"><p><b>Just looking?</b> Try Trainvo with sample clients. No account needed.</p><button type="button" class="btn" data-a="demoGo">Try the demo</button></div>`;
   return`<main class="wrap" style="padding-top:40px;max-width:520px"><h1 style="font-size:48px">Trainvo</h1><p class="mute" style="margin:6px 0 20px">Training log for trainers and their clients.</p>${S.err?`<p class="note" style="color:var(--hot)">${esc(S.err)}</p>`:''}<div class="card">${tabs}${body}</div><div class="row" style="justify-content:center;margin-top:12px"><button class="link" data-a="guide" data-k="${a.tab==='trainer'?'trainer':'client'}">How Trainvo works</button><a class="link" href="${WEB}support.html" target="_blank" rel="noopener">Support</a><button class="link" data-a="privacy">Privacy</button><a class="link" href="${WEB}terms.html" target="_blank" rel="noopener">Terms</a></div></main>`}
 function pendingV(){return`<main class="wrap" style="padding-top:40px;max-width:520px"><h1 style="font-size:44px">Almost there</h1><p class="mute" style="margin:6px 0 20px">Trainvo is invite only. Enter the code from the trainer who invited you.</p>
   ${S.err?`<p class="note" style="color:var(--hot)">${esc(S.err)}</p>`:''}<form class="card" data-s="redeem"><label for="rc">Invite code</label><input id="rc" data-f="au" data-k="code" value="${esc((S.auth||{}).code||'')}" autocapitalize="characters" autocomplete="off" required>
@@ -763,12 +800,12 @@ function cPinV(){const a=S.pinset||(S.pinset={p1:'',p2:''});return`<main class="
 function home(){
   if(mode==='client')return S.needPinSetup?cPinV():chome();
   if(mode==='pending')return pendingV();
-  if(mode==='out')return authV();
+  if(mode==='out')return S.join?joinV():authV();
   if(mode==='loading')return`<main class="wrap" style="padding-top:48px"><h1 style="font-size:44px">Trainvo</h1><p class="note">Loading…</p></main>`;
   const n=sorted().length;
   const note='';
   const body=mode==='loading'?`<p class="note">Loading your clients…</p>`:!n?`<div class="empty"><h2>Add your first client</h2><p>Create a profile, paste in their program, and start logging sessions.</p><div class="row" style="justify-content:center;margin-top:16px"><button class="btn pri" data-a="newClient">+ New client</button><button class="btn" data-a="sample">Load a sample client</button></div><div class="row" style="justify-content:center;margin-top:8px"></div></div>`
-    :`<input type="search" placeholder="Search clients" value="${esc(S.q)}" data-f="q" aria-label="Search clients"><div id="clist">${clientCards()}</div>${S.dl?'<div class="row" style="margin-top:16px"><button class="btn" data-a="xlAll">Export all clients to Excel</button></div>':''}`;
+    :`${attention()}<input type="search" placeholder="Search clients" value="${esc(S.q)}" data-f="q" aria-label="Search clients"><div id="clist">${clientCards()}</div>${S.dl?'<div class="row" style="margin-top:16px"><button class="btn" data-a="xlAll">Export all clients to Excel</button></div>':''}`;
   const who=mode==='db'?`<span class="sync mute" style="font-size:13px"></span><button class="acct" data-a="acct" aria-label="Account"><span class="av sm">${esc(initials(S.me||'Me'))}</span></button>`:'';
   const ht=S.htab||'clients';const htabs=`<nav class="tabs" style="margin-bottom:8px"><button class="${ht==='clients'?'on':''}" data-a="htab" data-k="clients">Clients</button><button class="${ht==='week'?'on':''}" data-a="htab" data-k="week">This week</button><button class="${ht==='tpl'?'on':''}" data-a="htab" data-k="tpl">Templates</button><button class="${ht==='me'?'on':''}" data-a="htab" data-k="me">Me</button></nav>`;
   return`<header class="top"><div class="wrap"><h1>${ht==='week'?'Schedule':ht==='tpl'?'Templates':ht==='me'?'Me':'Clients'}</h1>${who}${n&&ht==='clients'?'<button class="btn pri" data-a="newClient">+ Client</button>':''}</div></header><main class="wrap">${htabs}${liveBanner()}${note}${ht==='clients'?nativeWelcome('trainer'):''}${ht==='clients'&&!ls.get('trainvo.welcome.trainer')?`<div class="welcome"><p><b>New to Trainvo?</b>The quick guide shows how to add clients, paste programs, run sessions and give clients access.</p><div class="row"><button class="btn sm pri" data-a="welcomeGo" data-k="trainer">Show me</button><button class="btn sm" data-a="welcomeX" data-k="trainer">Got it</button></div></div>`:''}${ht==='clients'&&n?(()=>{const t=ls.get('trainvo.lastBackup.'+S.uid);return!t||Date.now()-t>7*864e5?`<div class="bkp"><span>${t?'Last backup was '+Math.floor((Date.now()-t)/864e5)+' days ago':"You haven't backed up yet"}</span><button class="btn sm" data-a="backup">Back up now</button></div>`:''})():''}${ht==='week'?weekAll():ht==='tpl'?tplView():ht==='me'?meView():body}</main>`}
@@ -904,7 +941,7 @@ function wEx(s,e,i){const tm=e.type==='time';const L=lastFor(s.cid,e.name,s.id);
     ${e.rpe?`<input inputmode="decimal" data-f="rpe" data-i="${i}" data-j="${j}" value="${esc(x.rpe||'')}" placeholder="–" aria-label="RPE, set ${j+1}">`:''}${tm?`<button class="cd${run?' run':''}" data-a="cd" data-i="${i}" data-j="${j}">${run?'Stop':'Start'}</button>`:''}<button class="chk" data-a="chk" data-i="${i}" data-j="${j}" aria-label="Mark set ${j+1} done">✓</button></div>`}).join('')}</div>
   <div class="row"><button class="btn sm" data-a="wSetAdd" data-i="${i}">+ Set</button><button class="btn sm" data-a="wSetDel" data-i="${i}">− Set</button><button class="btn sm" data-a="wType" data-i="${i}">${tm?'Make it reps':'Make it timed'}</button>${tm?'':`<button class="btn sm" data-a="plates" data-i="${i}">Plates</button>`}<button class="btn sm" data-a="wRpe" data-i="${i}">${e.rpe?'Hide RPE':'RPE'}</button></div></section>`}
 
-function render(){setTimeout(setSync,0);const f={home,client,editor,import:importV,workout,chome}[S.view]||home;document.body.dataset.view=S.view||'home';app.innerHTML=f();tick();tabHints();if(NATIVE&&(mode==='client'||mode==='db'))Nat.planSoon()}
+function render(){setTimeout(setSync,0);const f={home,client,editor,import:importV,workout,chome}[S.view]||home;document.body.dataset.view=S.view||'home';app.innerHTML=(S.demo?demoBar():'')+f();tick();tabHints();if(NATIVE&&(mode==='client'||mode==='db'))Nat.planSoon()}
 function tabHints(){document.querySelectorAll('.tabs').forEach(t=>{const upd=()=>{const m=t.scrollWidth>t.clientWidth+4;t.classList.toggle('tmore',m);t.classList.toggle('tend',!m||t.scrollLeft+t.clientWidth>=t.scrollWidth-4)};const on=t.querySelector('.on');if(on&&t.scrollWidth>t.clientWidth)t.scrollLeft=Math.max(0,on.offsetLeft-t.clientWidth/2+on.offsetWidth/2);upd();if(!t.dataset.h){t.dataset.h=1;t.addEventListener('scroll',upd,{passive:true})}})}
 addEventListener('resize',()=>tabHints());
 function go(v,extra){Object.assign(S,extra||{});S.view=v;render();scrollTo(0,0)}
@@ -1348,6 +1385,27 @@ function voiceSheet(){const V=S.vl;const T=tgt(cur());
   <p class="note">Estimates from typical values. Check labels for exact numbers.</p>
   <div class="row end" style="margin-top:12px"><button type="button" class="btn" data-a="vlRedo">Start over</button><button class="btn pri"${V.rows.some(r=>r.cands[r.ci])?'':' disabled'}>Add all</button></div></form>`,true)}
 
+/* ---------- try-it demo: sample trainer account that lives only in this browser tab ---------- */
+function demoData(){const day=864e5,now=Date.now();const C={},X={},M={},N={},E={};
+  const mk=(name,goal,notes,w0,wt0,extra)=>{const days=parse(EXAMPLE);const c={id:uid(),created:now-40*day,name,goal,notes,programs:[{id:uid(),name:'Upper / Lower',days}],units:'lb',...extra};C[c.id]=c;
+    [24,17,10,3].forEach((back,k)=>{const d=days[k%days.length];const st=now-back*day+(8+k)*36e5;const s={id:uid(),cid:c.id,pid:c.programs[0].id,did:d.id,dayName:d.name,date:dkey(st),start:st,end:st+(48+k*2)*6e4,status:'done',notes:k===3?'Moved well today.':'',exercises:d.exercises.map(toLive)};
+      s.exercises.forEach(e=>e.sets.forEach((x,j)=>{x.done=true;if(e.type==='time')x.at=e.sets[j].t||'40';else{x.ar=String(parseInt(x.r)||10);const base=num(x.w)||w0;x.aw=base?String(base+5*Math.floor(k/2)):''}}));X[s.id]=s});
+    [28,14,1].forEach((back,k)=>{const id=uid();M[id]={id,cid:c.id,by:'trainer',date:now-back*day,weight:String(wt0-k*1.5),waist:String(34-k*0.5),notes:''}});
+    return c};
+  const a=mk('Jordan Lee','Lose 15 lb and get stronger','Desk job, tight hips. Trains 3x a week.',0,198,{habits:[{id:uid(),name:'10,000 steps'},{id:uid(),name:'8 hours of sleep'}],forms:{checkin:true},pkg:{buys:[{id:uid(),at:now-30*day,n:12,note:'12-pack'}]}});
+  const b=mk('Maria Santos','Return to running after knee rehab','Cleared by PT in November. No deep knee flexion yet.',0,142,{pkg:{buys:[{id:uid(),at:now-30*day,n:6,note:'6-pack'}]}});
+  const c=mk('Chris Patel','Add muscle, bench 225','Loves pressing, skips legs.',0,176,{nutri:{off:false,cal:'2800',p:'180',c:'300',f:'90',water:10,showCal:true}});
+  // nutrition for Chris and habits for Jordan
+  for(let i=0;i<10;i++){const k=dkey(now-i*day);N[c.id]=N[c.id]||{};N[c.id][k]={day:k,water:6+i%4,items:[{id:uid(),name:'Egg, whole, 3 large egg',meal:'Breakfast',cal:215,p:18.9,c:1.1,f:14.3},{id:uid(),name:'Chicken breast, cooked, 8 oz',meal:'Lunch',cal:374,p:70.3,c:0,f:8.2},{id:uid(),name:'White rice, cooked, 2 cup',meal:'Dinner',cal:410,p:8.5,c:88.5,f:0.9},{id:uid(),name:'Whey protein powder, 2 scoop',meal:'Snacks',cal:240,p:48,c:6,f:4}]};
+    N[a.id]=N[a.id]||{};N[a.id][k]={day:k,items:[],water:0,habits:Object.fromEntries(a.habits.filter((h,j)=>(i+j)%3).map(h=>[h.id,1]))}}
+  const msg=(cid,by,text,back)=>{const id=uid();E[id]={id,cid,kind:'msg',by,text,at:now-back}};
+  msg(a.id,'trainer','Great work Thursday! Keep the steps up this weekend.',2*day);msg(a.id,'client','Thanks! Hips felt way better. Can we add more stretching?',day+3e6);
+  const f=uid();E[f]={id:f,cid:a.id,kind:'form',by:'client',form:'checkin',answers:{energy:4,sleep:3,sore:2,stress:3,wins:'Hit all 3 workouts',ask:'More hip mobility?'},at:now-day};
+  msg(b.id,'client','Knee felt good on the bike today, no pain.',5e6);
+  return{C,X,M,N,E}}
+function demoStart(){const D=demoData();mode='db';S.demo=true;S.uid='demo';S.me='Alex Demo';S.admin=false;S.clients=D.C;S.sessions=D.X;S.measures=D.M;S.nutriAll=D.N;S.entries=D.E;S.templates={};S.access=Object.fromEntries(Object.keys(D.C).map(k=>[k,true]));S.ctok={};S.tset={code:null};OB={};obKey='';S.view='home';S.live=null;render();scrollTo(0,0)}
+const demoBar=()=>S.demo?`<div class="demobar"><span><b>Demo</b> · Nothing you do here is saved.</span><button class="btn sm pri" data-a="demoJoin">Create an account</button><button class="btn sm" data-a="demoExit">Exit</button></div>`:'';
+
 /* ---------- actions ---------- */
 const ij=b=>({i:+b.dataset.i,j:+b.dataset.j});
 function startSession(c,p,d){if(d)d=fixDay(cl(d));const a=activeSession();
@@ -1616,13 +1674,33 @@ const A={
   vlAdd:()=>{const V=S.vl;const day=S.nday||today();const d=cl((S.nutri||{})[day]||{day,items:[],water:0});d.items=d.items||[];let n=0;
     V.rows.forEach(r=>{const fd=r.cands[r.ci];const v=vCalc(r);if(!fd||!v||!v.g)return;d.items.push({id:uid(),name:`${fd.n}, ${unitLabel(r.amt,r.unit)}`,meal:S.nf.meal,cal:r1(v.cal),p:r1(v.p),c:r1(v.c),f:r1(v.f),...(Object.keys(v.m).length?{m:v.m}:{}),q:{food:fd.n,amt:String(r.amt),unit:r.unit,src:fd.src||'list',voice:1},at:Date.now()});n++});
     if(!n){toast('Nothing to add');return}saveNutri(d);closeSheet();render();toast(`Added ${n} ${n===1?'food':'foods'}`)},
+  attTog:()=>{S.attOpen=S.attOpen===false;render()},
+  attGo:b=>{go('client',{cid:b.dataset.id,tab:b.dataset.k})},
+  qrOpen:()=>{if(S.demo){toast('Your QR code is ready once you create an account');return}qrSheet()},
+  qrOn:async()=>{const r=await sb.rpc('set_join_code',{p_on:true,p_reset:false});if(r.error||!r.data||r.data.error){toast("Couldn't turn it on. Check your connection");return}S.tset={...(S.tset||{}),code:r.data.code};ls.set('trainvo.tset.'+S.uid,S.tset);qrSheet()},
+  qrReset:async()=>{if(!await ask('Get a new code? The old QR code stops working right away, so reprint or resend it.','New code'))return;const r=await sb.rpc('set_join_code',{p_on:true,p_reset:true});if(r.data&&r.data.code){S.tset={...(S.tset||{}),code:r.data.code};ls.set('trainvo.tset.'+S.uid,S.tset)}qrSheet();toast('New code ready')},
+  qrOff:async()=>{if(!await ask('Turn off your QR code? Scanning it will stop working. Clients who already joined stay.','Turn off'))return;await sb.rpc('set_join_code',{p_on:false});S.tset={...(S.tset||{}),code:null};ls.set('trainvo.tset.'+S.uid,S.tset);closeSheet();toast('QR code off')},
+  qrShare:async()=>{const u=joinUrl(S.tset.code);const txt=`Join me on Trainvo so we can track your training together: ${u}`;try{if(NATIVE){await NP('Share').share({title:'Join me on Trainvo',text:txt,url:u});return}if(navigator.share){await navigator.share({title:'Join me on Trainvo',text:txt,url:u});return}}catch(e){if(e&&e.name==='AbortError')return}copyText(txt);toast('Link copied')},
+  qrSave:async()=>{const svg=document.querySelector('.qrbox svg');if(!svg)return;const W=1200,H=1500;const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);
+    const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));await new Promise(r=>{img.onload=r;img.onerror=r});g.drawImage(img,150,260,900,900);
+    try{await document.fonts.load('700 80px "Barlow Condensed"')}catch(e){}g.fillStyle='#111';g.textAlign='center';g.font='700 96px "Barlow Condensed",Inter,sans-serif';g.fillText('Train with '+(S.me||'me').split(' ')[0],W/2,170);g.font='500 40px Inter,sans-serif';g.fillStyle='#444';g.fillText('Scan with your phone camera, then type your name',W/2,1240);g.font='600 36px Inter,sans-serif';g.fillText('Trainvo · code '+S.tset.code,W/2,1320);
+    const blob=await new Promise(r=>cv.toBlob(r,'image/png'));if(blob)saveFile('Trainvo QR code.png',blob)},
+  joinCancel:()=>{S.join=null;S.err='';try{history.replaceState(null,'',location.pathname)}catch(e){}render()},
+  joinGo:async()=>{const J=S.join;S.err='';if(!(J.first||'').trim()||!(J.last||'').trim()){S.err='Type your first and last name.';render();return}
+    const r=await sb.rpc('client_join',{p_code:J.code,p_first:J.first,p_last:J.last});if(r.error){S.err="Couldn't connect. Try again.";render();return}const d=r.data||{};
+    if(d.error==='exists'){S.err=`You're already one of ${J.name?J.name.split(' ')[0]+"'s":'their'} clients. Tap "I already have an account" and sign in with your name.`;render();return}
+    if(d.error==='bad_code'){J.bad=true;render();return}if(d.error==='too_many'){S.err='Lots of people joined today. Ask your trainer to add you.';render();return}if(d.error){S.err='Use letters only for your name.';render();return}
+    try{localStorage.setItem(TKEY,d.token)}catch(e){}try{history.replaceState(null,'',location.pathname)}catch(e){}S.join=null;if(await clientLoad(d.token)){S.needPinSetup=true;go('chome')}},
+  demoGo:()=>demoStart(),
+  demoExit:()=>{S.demo=false;try{location.reload()}catch(e){}},
+  demoJoin:()=>{S.demo=false;mode='out';S.clients={};S.sessions={};S.entries={};S.measures={};S.nutriAll={};S.auth={tab:'trainer',signup:true,email:'',pw:'',name:'',first:'',last:'',trainer:'',amb:false,code:'',pin:'',needPin:false};S.view='home';render();scrollTo(0,0)},
   tipX:()=>{ls.set('trainvo.tip.wk',1);render()},
   welcomeX:b=>{ls.set('trainvo.welcome.'+b.dataset.k,1);render()},welcomeGo:b=>{ls.set('trainvo.welcome.'+b.dataset.k,1);render();guideSheet(b.dataset.k)},
   cMenu:()=>sheet(`<h3>Options</h3><div class="pick"><button type="button" data-a="guide" data-k="client">How to use Trainvo<small>Signing in, workouts, food and more</small></button><a class="pickl" href="${WEB}support.html" target="_blank" rel="noopener">Help &amp; support<small>Common questions</small></a><button type="button" data-a="privacy">Privacy &amp; terms</button>${ls.get('trainvo.preview')?'':'<button type="button" data-a="cDelMe">Delete my data<small>Removes what you logged and signs you out</small></button>'}${ls.get('trainvo.preview')?'<button type="button" data-a="cOut">Back to trainer view<small>You were previewing as this client</small></button>':''}${nativeRows()}${NATIVE?'':'<button type="button" data-a="installHelp">Add Trainvo to your home screen</button>'}<button type="button" data-a="cOut">Sign out<small>You can sign back in with your name</small></button></div><div class="row end" style="margin-top:14px"><button class="btn" data-a="mClose">Close</button></div>`),
   cOut:async()=>{if(unsaved()&&!await ask(`${unsaved()} changes haven't saved yet. Sign out anyway and lose them?`,'Sign out','d'))return;ls.del(obKey);ls.del(snapKey());ls.del(TKEY);ls.del('trainvo.preview');location.reload()},
   copyMsg:()=>copyText(S.msg,'msgbox'),
   cMsgSend:()=>{const s=S.sessions[S.sumId];const v=(S.cmsg||'').trim();closeSheet();if(!s||!v){return}s.msg=v;s.msgAt=Date.now();saveSession(s,true);render();toast('Sent to your trainer')},
-  tSend:()=>{const c=cur();const parts=(c.name||'').trim().split(/\s+/);const first=parts[0]||'';const on=S.access?S.access[c.id]!==false:true;
+  tSend:()=>{if(S.demo){toast('Clients can sign in once you create an account');return}const c=cur();const parts=(c.name||'').trim().split(/\s+/);const first=parts[0]||'';const on=S.access?S.access[c.id]!==false:true;
     S.msg=`Hi ${first}! You can follow your program and log your own workouts here: ${SITE}\nTap "I'm a client" and sign in with your name: ${c.name}. The first time, you'll pick a 4-digit PIN.`;
     sheet(`<h3>Client access</h3>${parts.length<2?`<p class="note" style="color:var(--hot)">Add ${esc(first)}'s last name first (tap Edit). Clients sign in with first and last name.</p>`:''}
     <p class="note">${esc(first)} opens Trainvo, taps <b>I'm a client</b> and types <b>${esc(c.name)}</b>. No account needed. They see their program and your last weights, and can log workouts on their own. Their goal and your notes stay private.</p>
@@ -1650,7 +1728,7 @@ const A={
     <p><b>Deleting:</b> clients can tap Options, then Delete my data. Trainers can delete their account, which removes all of their clients' data too. A trainer can also delete any single client.</p>
     <p><b>Questions:</b> ask your trainer, or email <b>trainvo.team@gmail.com</b>.</p><p><a href="${WEB}privacy.html" target="_blank" rel="noopener">Full privacy policy</a> · <a href="${WEB}terms.html" target="_blank" rel="noopener">Terms of service</a> · <a href="${WEB}support.html" target="_blank" rel="noopener">Support</a></p>
     <p class="note">Last updated ${esc(fShort(new Date(2026,11,19).getTime()))}, 2026.</p></div><div class="row end" style="margin-top:14px"><button class="btn pri" data-a="mClose">Close</button></div>`,true),
-  delAcct:async()=>{const v=await askText('Type DELETE to remove your account and all your clients\' data. This can\'t be undone.','','Delete forever');if((v||'').trim().toUpperCase()!=='DELETE')return;
+  delAcct:async()=>{if(S.demo){toast("This is a demo, there's no account to delete");return}const v=await askText('Type DELETE to remove your account and all your clients\' data. This can\'t be undone.','','Delete forever');if((v||'').trim().toUpperCase()!=='DELETE')return;
     const r=await sb.rpc('delete_my_trainer_account');if(r.error||r.data.error){toast("Couldn't delete. Try again");return}ls.del(obKey);ls.del(snapKey());await sb.auth.signOut();location.reload()},
   cDelMe:async()=>{if(!await ask('Delete everything you logged (solo workouts, food, measurements, messages) and sign out? Your trainer keeps the sessions they ran with you. This can\'t be undone.','Delete my data','d'))return;
     const r=await sb.rpc('client_delete_my_data',{p_token:ctoken()});if(r.error||r.data.error){toast("Couldn't delete. Check your connection");return}ls.del(obKey);ls.del(snapKey());ls.del(TKEY);location.reload()},
@@ -1658,7 +1736,7 @@ const A={
     const tok=(crypto.randomUUID&&crypto.randomUUID())||'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>Math.floor(Math.random()*16).toString(16));S.ctok=S.ctok||{};S.ctok[c.id]=tok;
     enqueue('p'+c.id,{t:'rpin',id:c.id,tok});closeSheet();toast('PIN reset')},
   tAccess:()=>{const c=cur();S.access=S.access||{};const on=S.access[c.id]===false;S.access[c.id]=on;enqueue('a'+c.id,{t:'acc',id:c.id,on});closeSheet();toast(on?'Access on':`${c.name} can't sign in now`)},
-  acct:()=>sheet(`<h3>${S.me?esc(S.me):'Your account'}</h3><p class="note">Your clients and sessions are private to you. Other trainers using Trainvo only see their own.</p><div class="pick"><button type="button" data-a="guide" data-k="trainer">How to use Trainvo<small>Quick guide for you and your clients</small></button>${S.admin?'<button type="button" data-a="invites">Invite a trainer<small>Make an invite code and see who joined</small></button>':''}<button type="button" data-a="backup">Download backup<small>${(()=>{const t=ls.get('trainvo.lastBackup.'+S.uid);return t?'Last backup '+fShort(t):'Never backed up'})()} · one file with all your data</small></button><button type="button" data-a="restore">Restore from a backup</button><a class="pickl" href="${WEB}support.html" target="_blank" rel="noopener">Help &amp; support<small>Common questions and how to reach us</small></a><button type="button" data-a="privacy">Privacy &amp; terms</button><button type="button" data-a="delAcct">Delete my account<small>Removes you and all your clients\' data</small></button><button type="button" data-a="newPw">Change password</button>${nativeRows()}${NATIVE?'':'<button type="button" data-a="installHelp">Add Trainvo to your home screen</button>'}<button type="button" data-a="tOut">Sign out${unsaved()?' <small>'+unsaved()+' changes not saved yet</small>':''}</button></div><div class="row end" style="margin-top:14px"><button class="btn pri" data-a="mClose">Done</button></div>`),
+  acct:()=>sheet(`<h3>${S.me?esc(S.me):'Your account'}</h3><p class="note">Your clients and sessions are private to you. Other trainers using Trainvo only see their own.</p><div class="pick"><button type="button" data-a="qrOpen">My QR code<small>${S.tset&&S.tset.code?"On · clients scan it to join you":"Let clients add themselves by scanning"}</small></button><button type="button" data-a="guide" data-k="trainer">How to use Trainvo<small>Quick guide for you and your clients</small></button>${S.admin?'<button type="button" data-a="invites">Invite a trainer<small>Make an invite code and see who joined</small></button>':''}<button type="button" data-a="backup">Download backup<small>${(()=>{const t=ls.get('trainvo.lastBackup.'+S.uid);return t?'Last backup '+fShort(t):'Never backed up'})()} · one file with all your data</small></button><button type="button" data-a="restore">Restore from a backup</button><a class="pickl" href="${WEB}support.html" target="_blank" rel="noopener">Help &amp; support<small>Common questions and how to reach us</small></a><button type="button" data-a="privacy">Privacy &amp; terms</button><button type="button" data-a="delAcct">Delete my account<small>Removes you and all your clients\' data</small></button><button type="button" data-a="newPw">Change password</button>${nativeRows()}${NATIVE?'':'<button type="button" data-a="installHelp">Add Trainvo to your home screen</button>'}<button type="button" data-a="tOut">Sign out${unsaved()?' <small>'+unsaved()+' changes not saved yet</small>':''}</button></div><div class="row end" style="margin-top:14px"><button class="btn pri" data-a="mClose">Done</button></div>`),
   forgot:()=>{S.mText=S.auth.email||'';sheet(`<form data-s="forgotGo"><h3>Reset password</h3><p class="note">We'll email you a link to set a new password.</p><input type="email" data-f="mtext" value="${esc(S.mText)}" placeholder="Email" required><div class="row end" style="margin-top:12px"><button type="button" class="btn" data-a="mClose">Cancel</button><button class="btn pri">Send link</button></div></form>`)},
   forgotGo:async()=>{const r=await sb.auth.resetPasswordForEmail(S.mText.trim(),{redirectTo:SITE});closeSheet();toast(r.error?"Couldn't send it. Try again in a minute":'Check your email for the reset link')},
   newPw:()=>{S.mText='';sheet(`<form data-s="newPwGo"><h3>${S.recover?'Set a new password':'Change password'}</h3><input type="password" data-f="mtext" minlength="6" placeholder="New password (6+ characters)" autocomplete="new-password" required><div class="row end" style="margin-top:12px"><button type="button" class="btn" data-a="mClose">Cancel</button><button class="btn pri">Save</button></div></form>`)},
@@ -1687,7 +1765,7 @@ const A={
         await up('nutrition',d.nutrition||[],r=>({id:r.id,client_id:r.client_id,day:r.day,data:r.data}));
         await loadTrainer();closeSheet();render();toast('Restore complete')}
       catch(e){console.warn(e);toast("Restore stopped partway. Check your connection and run it again; it's safe to repeat")}};i.click()},
-  tOut:async()=>{if(unsaved()&&!await ask(`${unsaved()} changes haven't saved yet. Sign out anyway and lose them?`,'Sign out','d'))return;closeSheet();ls.del(obKey);ls.del(snapKey());await sb.auth.signOut();S.clients={};S.sessions={};S.live=null;mode='out';S.view='home';render()},
+  tOut:async()=>{if(S.demo){A.demoExit();return}if(unsaved()&&!await ask(`${unsaved()} changes haven't saved yet. Sign out anyway and lose them?`,'Sign out','d'))return;closeSheet();ls.del(obKey);ls.del(snapKey());await sb.auth.signOut();S.clients={};S.sessions={};S.live=null;mode='out';S.view='home';render()},
   xlClient:()=>{const c=cur();exportXL([{c,ss:doneSessions(c.id).slice().reverse()}],c.name+' training log')},
   xlAll:()=>{const list=sorted().map(c=>({c,ss:doneSessions(c.id).slice().reverse()}));if(!list.length)return;exportXL(list,'Clients training tracker '+today())},
   mClose:()=>closeSheet(),
@@ -1847,6 +1925,7 @@ function onField(e){const el=e.target,f=el.dataset.f;if(!f)return;const v=el.val
     case'q':{S.q=v;const l=document.getElementById('clist');if(l)l.innerHTML=clientCards();break}
     case'smName':S.smName=v;break;
     case'msgin':S.msgin=v;break;
+    case'jn':S.join[el.dataset.k]=v;break;
     case'vltext':S.vl.text=v;break;
     case'vlamt':{S.vl.rows[i].amt=v;const r=S.vl.rows[i];const p=el.closest('.vrow').querySelector('.fprev');const c=vCalc(r);const T=tgt(cur());if(p&&c)p.textContent=[T.showCal?Math.round(c.cal)+' cal':'','P '+r1(c.p)+'g','C '+r1(c.c)+'g','F '+r1(c.f)+'g'].filter(Boolean).join(' · ');break}
     case'vlfood':{const r=S.vl.rows[i];r.ci=+v;const u=vUnitFor(r.cands[r.ci],r.spoken,num(r.amt)||1);r.unit=u.unit;r.amt=u.amt;voiceSheet();break}
