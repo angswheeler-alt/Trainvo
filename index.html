@@ -644,7 +644,7 @@ function itemState(c,k,it){const w=xWeek(keyMs(k));if(k.startsWith('wk-')){const
 const wkLabel=w=>`${fShort(w)} - ${fShort(w+6*864e5)}`;
 const wkNav=()=>`<div class="wkn"><button class="btn sm" data-a="wkNav" data-k="-1" aria-label="Previous week">‹</button><b>${xWeek(Date.now())===wk0()?'This week':esc(wkLabel(wk0()))}</b><button class="btn sm" data-a="wkNav" data-k="1" aria-label="Next week">›</button></div>`;
 function weekTab(c){const w=wk0(),tk=dkey(Date.now());
-  return`<div class="row" style="margin:16px 0 8px">${wkNav()}<span style="flex:1"></span><button class="btn sm" data-a="wkCopy">Copy last week</button></div>
+  return`<div class="row" style="margin:16px 0 8px">${wkNav()}<span style="flex:1"></span><button class="btn sm" data-a="wkCopy">Copy last week</button><button class="btn sm" data-a="wkCopyNext">Copy to next week</button></div>
   <p class="note">Tap + to plan a workout. <b>With you</b> is a session you run. <b>On their own</b> shows up for ${esc((c.name||'').split(' ')[0])} to do solo. <b>Anytime this week</b> lets them pick the day.</p>
   ${(()=>{const k=wkKey(w),items=planOf(c,k);return`<div class="wd any"><div class="wdh"><b>Any day</b><span>this week</span></div><div class="wdi">
     ${items.map(it=>{const f=findDay(c,it.pid,it.did),st=itemState(c,k,it);return`<button class="pchip solo ${st}" data-a="planItem" data-k="${k}" data-id="${esc(it.id)}">${st==='done'?'✓ ':st==='missed'?'':'◷ '}${esc(f?f.d.name:'Removed workout')}<small>On their own, any day${st==='missed'?' · missed':''}</small></button>`}).join('')}
@@ -694,16 +694,22 @@ function nutriClient(c){const T=tgt(c),day=S.nday||today(),tk=today();const d=(S
 const wUnit=c=>{if(mode==='client'&&c&&c.id===S.cid){const u=ls.get('trainvo.units.'+c.id);if(u==='kg'||u==='lb')return u}return(c&&c.units==='kg')?'kg':'lb'};
 // Suggests a calorie target from logged intake and the weight trend (trainer only).
 function calEstimate(c,N){const now=Date.now();const W=Object.values(S.measures||{}).filter(m=>m.cid===c.id&&num(m.weight)>0&&m.date>=now-42*864e5).sort((a,b)=>a.date-b.date);
-  if(W.length<2)return{need:true};const span=(W[W.length-1].date-W[0].date)/864e5;if(span<13)return{need:true};
-  const from=dkey(W[0].date);const days=Object.keys(N).filter(k=>k>=from&&k<=today()&&dayTot(N[k]).cal>0);const total=Math.max(1,Math.round((now-W[0].date)/864e5));
-  if(days.length<10||days.length<total*.5)return{need:true};
+  const span=W.length>1?(W[W.length-1].date-W[0].date)/864e5:0;
+  const from=W.length?dkey(W[0].date):null;const days=from?Object.keys(N).filter(k=>k>=from&&k<=today()&&dayTot(N[k]).cal>0):[];
+  const total=W.length?Math.max(1,Math.round((now-W[0].date)/864e5)):0;
+  const prog={weighs:W.length,span:Math.round(span),days:days.length,total};
+  if(W.length<2||span<13||days.length<10||days.length<total*.5)return{need:true,prog};
   const avg=days.reduce((a,k)=>a+dayTot(N[k]).cal,0)/days.length;
   const xs=W.map(m=>(m.date-W[0].date)/864e5),ys=W.map(m=>num(m.weight));const mx=xs.reduce((a,b)=>a+b,0)/xs.length,my=ys.reduce((a,b)=>a+b,0)/ys.length;
   const slope=xs.reduce((a,x,i)=>a+(x-mx)*(ys[i]-my),0)/Math.max(1e-9,xs.reduce((a,x)=>a+(x-mx)**2,0));
-  const per=wUnit(c)==='kg'?7700:3500;const tdee=avg-slope*per;if(!(tdee>1200&&tdee<5000))return{need:true};
+  const per=wUnit(c)==='kg'?7700:3500;const tdee=avg-slope*per;if(!(tdee>1200&&tdee<5000))return{need:true,prog,out:true};
   return{tdee,avg,change:slope*span,days:days.length,weighs:W.length,weeks:Math.round(span/7)}}
 function estCard(c,N,T){if(!T.showCal)return'';const e=calEstimate(c,N);const first=esc((c.name||'').split(' ')[0]);
-  if(e.need)return`<p class="note" style="margin:-4px 0 12px">Once ${first} logs food on most days and weighs in at least twice over 2 weeks, Trainvo suggests a calorie target here.</p>`;
+  if(e.need){const pr=e.prog||{weighs:0,span:0,days:0,total:0};const bits=[];
+    if(e.out)bits.push('the numbers so far give an estimate outside a sensible range, so check for missed or double logging');
+    else{if(pr.days<10)bits.push(`${pr.days} of 10 food-logged days`);else if(pr.total&&pr.days<pr.total*.5)bits.push(`food logged on ${pr.days} of the last ${pr.total} days (needs most days)`);
+      if(pr.weighs<2)bits.push(`${pr.weighs} of 2 weigh-ins in the last 6 weeks`);else if(pr.span<13)bits.push(`weigh-ins spanning ${pr.span} days (needs about 2 weeks)`)}
+    return`<p class="note" style="margin:-4px 0 12px">Suggested calorie target: not enough data yet — ${bits.join('; ')}. Once ${first} logs food on most days and weighs in at least twice over 2 weeks, Trainvo suggests a target here.</p>`}
   const r50=v=>Math.round(v/50)*50;const u=wUnit(c);const step=u==='kg'?275:250;const rate=u==='kg'?'0.25 kg':'0.5 lb';
   const opts=[['Lose about '+rate+' a week',r50(e.tdee-step)],['Maintain',r50(e.tdee)],['Gain about '+rate+' a week',r50(e.tdee+step)]];
   return`<section class="card" style="margin:0 0 16px"><h3 style="font-size:22px">Suggested calories</h3><p style="margin:6px 0">Estimated maintenance: <b>about ${r50(e.tdee).toLocaleString()} cal a day</b>.</p>
@@ -854,13 +860,19 @@ function meView(){const c=selfC();
   <ol>${d.exercises.map((e,k)=>`<li><button class="exlink" data-a="howDay" data-p="${esc(p.id)}" data-d="${esc(d.id)}" data-i="${k}">${esc(e.name)}</button><span>${esc(exSum(e))}</span></li>`).join('')}</ol>
   <button class="btn pri" data-a="start" data-p="${esc(p.id)}" data-d="${esc(d.id)}">Start workout</button></article>`}).join('')||`<p class="note">No program yet. Tap <b>Edit my program</b> to paste one or use a template.</p>`}</div>
   <div class="row"><button class="btn" data-a="startEmpty">Start empty workout</button></div>`}
-function tplView(){const ts=Object.values(S.templates||{}).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
-  return`<div class="row" style="margin:12px 0;flex-wrap:wrap"><button class="btn pri" data-a="tplBlank">+ New template</button><button class="btn" data-a="tplType">Type one</button><button class="btn" data-a="tplNew">Paste one</button></div>
-  ${ts.length?'<div class="days">'+ts.map(t=>`<article class="day"><div class="dh"><h4>${esc(t.name)}</h4><span>${plur(t.days.length,'day')}</span></div>
+const tplMatch=(t,q)=>{q=(q||'').trim().toLowerCase();if(!q)return true;const hay=[t.name,t.desc||'',...(t.days||[]).flatMap(d=>[d.name,...(d.exercises||[]).map(e=>e.name)])].join(' ').toLowerCase();return q.split(/\s+/).every(w=>hay.includes(w))};
+const copyName=(name,taken)=>{const set=new Set(taken.map(x=>(x||'').trim().toLowerCase()));if(!set.has(name.trim().toLowerCase()))return name;let n=name+' (copy)';let i=2;while(set.has(n.toLowerCase()))n=name+' (copy '+(i++)+')';return n};
+function tplDaysHtml(days){return days.map(d=>`<h4 style="margin:14px 0 4px">${esc(d.name)}</h4><ol class="stl">${(d.exercises||[]).map(e=>`<li>${esc(e.name)} <span class="mute">${esc(exSum(e))}</span></li>`).join('')||'<li class="mute">No exercises yet</li>'}</ol>`).join('')||'<p class="note">No days yet.</p>'}
+function tplList(){const q=S.tplq||'';const ts=Object.values(S.templates||{}).sort((a,b)=>(a.name||'').localeCompare(b.name||'')).filter(t=>tplMatch(t,q));
+  const sts=STARTERS.filter(t=>tplMatch({...t,days:starterDays(t)},q));
+  return`${ts.length?'<div class="days">'+ts.map(t=>`<article class="day"><div class="dh"><h4>${esc(t.name)}</h4><span>${plur(t.days.length,'day')}</span></div>
   <div class="tdays">${t.days.map(d=>`<button type="button" class="tday" data-a="tplDay" data-id="${esc(t.id)}" data-d="${esc(d.id)}">${esc(d.name)}<small>${plur(d.exercises.length,'exercise')} · Edit</small></button>`).join('')}<button type="button" class="tday add" data-a="tplAddDay" data-id="${esc(t.id)}">+ Add day</button></div>
-  <div class="row"><button class="btn sm" data-a="tplRename" data-id="${esc(t.id)}">Rename</button><button class="link danger" data-a="tplDel" data-id="${esc(t.id)}">Delete</button></div></article>`).join('')+'</div>':'<p class="note">No templates of your own yet. Tap <b>+ New template</b> to build one exercise by exercise, paste or type one, or save one from a client\'s program with <b>Save as template</b>. Then give it to any client with <b>Use a template</b>.</p>'}
-  <details class="stdd"><summary>Trainvo programs <span class="stc">${STARTERS.length} ready-made</span></summary><p class="note">Ready-made programs to start from. Give one to a client with <b>+ Add workout</b>, then <b>Use a template</b>, on their Program tab, or save a copy here to edit.</p>
-  <div class="days">${STARTERS.map(t=>{const ds=starterDays(t);return`<article class="day"><div class="dh"><h4>${esc(t.name)}</h4><span>${plur(ds.length,'day')}</span></div><p class="note">${esc(t.desc)}</p><div class="row"><button class="btn sm" data-a="stView" data-id="${t.id}">See exercises</button><button class="btn sm" data-a="stCopy" data-id="${t.id}">Save a copy</button></div></article>`}).join('')}</div></details>`}
+  <div class="row" style="flex-wrap:wrap"><button class="btn sm pri" data-a="tplUseOne" data-id="${esc(t.id)}">Use</button><button class="btn sm" data-a="tplPreview" data-id="${esc(t.id)}">See exercises</button><button class="btn sm" data-a="tplDup" data-id="${esc(t.id)}">Duplicate</button><button class="btn sm" data-a="tplRename" data-id="${esc(t.id)}">Rename</button><button class="link danger" data-a="tplDel" data-id="${esc(t.id)}">Delete</button></div></article>`).join('')+'</div>':q?'<p class="note">No templates match that search.</p>':'<p class="note">No templates of your own yet. Tap <b>+ New template</b> to build one exercise by exercise, paste or type one, or save one from a client\'s program with <b>Save as template</b>. Then give it to any client with <b>Use</b>.</p>'}
+  <details class="stdd"${q?' open':''}><summary>Trainvo programs <span class="stc">${sts.length} ready-made</span></summary><p class="note">Ready-made programs to start from. Give one to a client with <b>+ Add workout</b>, then <b>Use a template</b>, on their Program tab, or save a copy here to edit.</p>
+  <div class="days">${sts.map(t=>{const ds=starterDays(t);return`<article class="day"><div class="dh"><h4>${esc(t.name)}</h4><span>${plur(ds.length,'day')}</span></div><p class="note">${esc(t.desc)}</p><div class="row"><button class="btn sm" data-a="stView" data-id="${t.id}">See exercises</button><button class="btn sm" data-a="stCopy" data-id="${t.id}">Save a copy</button></div></article>`}).join('')||'<p class="note">No Trainvo programs match that search.</p>'}</div></details>`}
+function tplView(){return`<div class="row" style="margin:12px 0;flex-wrap:wrap"><button class="btn pri" data-a="tplBlank">+ New template</button><button class="btn" data-a="tplType">Type one</button><button class="btn" data-a="tplNew">Paste one</button></div>
+  <input type="search" placeholder="Search templates and exercises" value="${esc(S.tplq||'')}" data-f="tplq" aria-label="Search templates" autocomplete="off">
+  <div id="tpllist" style="margin-top:12px">${tplList()}</div>`}
 
 function client(){
   const c=cur();if(!c){S.view='home';return home()}
@@ -1560,7 +1572,7 @@ function thread(c){const L=entriesOf(c.id).filter(e=>e.kind==='msg'||e.kind==='f
   const items=L.map(e=>{const mine=e.by===me;const t=new Date(e.at||Date.now());const when=`${fShort(t.getTime())}, ${t.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}`;
     if(e.kind==='form')return`<div class="msg form${mine?' me':''}"><button class="fcard" data-a="formView" data-id="${esc(e.id)}"><b>${esc(FORMS[e.form]?FORMS[e.form].title:'Form')}</b><span>${mine?'You sent this':'Tap to see the answers'}</span></button><small>${esc(when)}</small></div>`;
     return`<div class="msg${mine?' me':''}"><p>${esc(e.text||'')}</p><small>${esc(when)}${mine&&e.by===me?` · <button class="link" data-a="msgDel" data-id="${esc(e.id)}">Delete</button>`:''}</small></div>`}).join('');
-  return`${formsCard(c)}<section class="thread">${items||`<p class="note">No messages yet. ${mode==='client'?`Send ${first} a question or an update.`:`Send ${first} a note, a check-in or a quick "nice work".`}</p>`}</section>
+  return`${formsCard(c)}${mode==='client'?'':`<div class="row" style="margin:10px 0 0"><button class="btn sm" data-a="mtOpen">Message templates${(tset().msgTpls||[]).length?' ('+(tset().msgTpls||[]).length+')':''}</button></div>`}<section class="thread">${items||`<p class="note">No messages yet. ${mode==='client'?`Send ${first} a question or an update.`:`Send ${first} a note, a check-in or a quick "nice work".`}</p>`}</section>
   <form data-s="msgSend" class="composer"><textarea id="msgin" data-f="msgin" placeholder="Message ${first}" aria-label="Message">${esc(S.msgin||'')}</textarea><button class="btn pri">Send</button></form>
   ${mode==='client'?'':`<p class="note">${first} sees new messages the next time they open Trainvo.</p>`}`}
 
@@ -1575,22 +1587,39 @@ const FORMS={
     ['weight','Body weight (optional)','num'],['wins','What went well?','text'],['hard','What was hard?','text'],['ask','Anything for your trainer?','text']]}};
 const SCALE={energy:['Very low','Low','OK','Good','Great'],sleep:['Very poorly','Poorly','OK','Well','Very well'],sore:['Not at all','A little','Some','Pretty sore','Very sore'],stress:['Very low','Low','Some','High','Very high']};
 const weekStartMs=()=>xWeek(Date.now());
+function formQs(k,c){const custom=c&&c.forms&&c.forms.custom&&c.forms.custom[k];return Array.isArray(custom)&&custom.length?custom:FORMS[k].q}
 function formDue(c){const F=c.forms||{};const mine=entriesOf(c.id,'form').filter(e=>e.by==='client');const due=[];
   if(F.intake&&!mine.some(e=>e.form==='intake'&&(e.at||0)>=F.intake))due.push('intake');
-  if(F.checkin&&!mine.some(e=>e.form==='checkin'&&(e.at||0)>=weekStartMs()))due.push('checkin');return due}
+  if(F.checkin&&!mine.some(e=>e.form==='checkin'&&(e.at||0)>=weekStartMs())){const day=F.checkinDay;const todayIdx=(new Date().getDay()+6)%7;if(day==null||day<0||todayIdx>=day)due.push('checkin')}return due}
 function formsCard(c){if(mode==='client'){const due=formDue(c);return due.map(k=>`<div class="welcome"><p><b>${FORMS[k].title}</b>${k==='intake'?'Your trainer sent you a few questions.':'This week\'s check-in is ready.'}</p><button class="btn sm pri" data-a="formOpen" data-k="${k}">${k==='intake'?'Fill it out':'Start'}</button></div>`).join('')}
   const F=c.forms||{};const first=esc((c.name||'').split(' ')[0]);const got=k=>entriesOf(c.id,'form').filter(e=>e.form===k&&e.by==='client').pop();
   const gi=got('intake'),gc=got('checkin');
   return`<section class="card" style="margin:14px 0"><h3 style="font-size:22px">Forms</h3>
-  <div class="frow"><span><b>Intake form</b><small>${gi?'Answered '+esc(fShort(gi.at)):F.intake?'Sent '+esc(fShort(F.intake))+', waiting on '+first:'Goals, history, injuries, schedule'}</small></span>${gi?`<button class="btn sm" data-a="formView" data-id="${esc(gi.id)}">View</button>`:''}<button class="btn sm${F.intake?'':' pri'}" data-a="formSend">${F.intake?'Send again':'Send'}</button></div>
-  <div class="frow"><span><b>Weekly check-in</b><small>${F.checkin?`On · ${first} sees it each week${gc?' · last '+esc(fShort(gc.at)):''}`:'Energy, sleep, soreness, stress, wins'}</small></span>${gc?`<button class="btn sm" data-a="formView" data-id="${esc(gc.id)}">Latest</button>`:''}<button class="btn sm" data-a="formCheckin">${F.checkin?'Turn off':'Turn on'}</button></div></section>`}
+  <div class="frow"><span><b>Intake form</b><small>${gi?'Answered '+esc(fShort(gi.at)):F.intake?'Sent '+esc(fShort(F.intake))+', waiting on '+first:'Goals, history, injuries, schedule'}</small></span>${gi?`<button class="btn sm" data-a="formView" data-id="${esc(gi.id)}">View</button>`:''}<button class="btn sm" data-a="formPreview" data-k="intake">Preview</button><button class="btn sm" data-a="formCust" data-k="intake">Customize</button><button class="btn sm${F.intake?'':' pri'}" data-a="formSend">${F.intake?'Send again':'Send'}</button></div>
+  <div class="frow"><span><b>Weekly check-in</b><small>${F.checkin?`On · ${first} sees it each week${gc?' · last '+esc(fShort(gc.at)):''}`:'Energy, sleep, soreness, stress, wins'}</small></span>${gc?`<button class="btn sm" data-a="formView" data-id="${esc(gc.id)}">Latest</button>`:''}<button class="btn sm" data-a="formPreview" data-k="checkin">Preview</button><button class="btn sm" data-a="formCust" data-k="checkin">Customize</button><button class="btn sm" data-a="formCheckin">${F.checkin?'Turn off':'Turn on'}</button></div>
+  ${F.checkin?`<label class="ptime">Check-in appears <select data-f="formDay"><option value="-1"${F.checkinDay==null||F.checkinDay<0?' selected':''}>Any day each week</option>${DN.map((d,i)=>`<option value="${i}"${F.checkinDay===i?' selected':''}>From ${d}</option>`).join('')}</select></label>`:''}</section>`}
 function formSheet(k){const F=FORMS[k],A=S.fa||{};const c=cur();
-  sheet(`<form data-s="formSubmit"><h3>${F.title}</h3><p class="note">${F.intro}</p>${F.q.map(([id,q,t])=>t==='scale'?`<label>${q}</label><div class="seg scale">${(SCALE[id]||['1','2','3','4','5']).map((l,i)=>`<button type="button" class="${A[id]===i+1?'on':''}" data-a="formScale" data-k="${id}" data-v="${i+1}">${l}</button>`).join('')}</div>`
-    :t==='num'?`<label for="fq_${id}">${q} (${wUnit(c)})</label><input id="fq_${id}" inputmode="decimal" data-f="fa" data-k="${id}" value="${esc(A[id]||'')}">`
-    :`<label for="fq_${id}">${q}</label><textarea id="fq_${id}" style="min-height:70px" data-f="fa" data-k="${id}">${esc(A[id]||'')}</textarea>`).join('')}
+  sheet(`<form data-s="formSubmit"><h3>${F.title}</h3><p class="note">${F.intro}</p>${formQs(k,c).map(([id,q,t])=>t==='scale'?`<label>${esc(q)}</label><div class="seg scale">${(SCALE[id]||['1','2','3','4','5']).map((l,i)=>`<button type="button" class="${A[id]===i+1?'on':''}" data-a="formScale" data-k="${id}" data-v="${i+1}">${l}</button>`).join('')}</div>`
+    :t==='num'?`<label for="fq_${id}">${esc(q)} (${wUnit(c)})</label><input id="fq_${id}" inputmode="decimal" data-f="fa" data-k="${id}" value="${esc(A[id]||'')}">`
+    :`<label for="fq_${id}">${esc(q)}</label><textarea id="fq_${id}" style="min-height:70px" data-f="fa" data-k="${id}">${esc(A[id]||'')}</textarea>`).join('')}
   <div class="row end" style="margin-top:14px"><button type="button" class="btn" data-a="mClose">Later</button><button class="btn pri">Send to ${esc((c.trainer||'your trainer').split(' ')[0])}</button></div></form>`,true)}
-function formAnswers(e){const F=FORMS[e.form];if(!F)return'';const c=S.clients[e.cid]||cur();return F.q.map(([id,q,t])=>{const v=(e.answers||{})[id];if(v===undefined||v==='')return'';
+function formAnswers(e){const F=FORMS[e.form];if(!F)return'';const c=S.clients[e.cid]||cur();return (e.qs&&e.qs.length?e.qs:F.q).map(([id,q,t])=>{const v=(e.answers||{})[id];if(v===undefined||v==='')return'';
   return`<div class="fans"><b>${esc(q)}</b><p>${t==='scale'?esc((SCALE[id]||[])[v-1]||String(v))+` <small>(${v} of 5)</small>`:t==='num'?esc(v)+' '+wUnit(c):esc(v)}</p></div>`}).join('')||'<p class="note">No answers.</p>'}
+
+function formPreviewSheet(k){const F=FORMS[k],c=cur();const qs=formQs(k,c);
+  sheet(`<h3>${F.title} preview</h3><p class="note">This is what ${esc((c.name||'your client').split(' ')[0])} sees. Nothing is sent from here.</p><p class="note">${F.intro}</p>${qs.map(([id,q,t])=>`<div class="fans"><b>${esc(q)}</b><p class="mute">${t==='scale'?'1–5 scale: '+(SCALE[id]||['1','2','3','4','5']).join(' · '):t==='num'?'Number ('+wUnit(c)+')':'Written answer'}</p></div>`).join('')}
+  <div class="row end" style="margin-top:14px"><button class="btn" data-a="formCust" data-k="${k}">Customize</button><button class="btn pri" data-a="mClose">Close</button></div>`,true)}
+function formCustSheet(){const k=S.fcust,F=FORMS[k],qs=S.fqDraft||[];
+  sheet(`<h3>Customize ${F.title.toLowerCase()}</h3><p class="note">Questions for ${esc((cur().name||'').split(' ')[0])} only. Answers already sent keep the questions they were asked.</p>
+  ${qs.map(([id,q,t],i)=>`<div class="frow"><span><b>${esc(q)}</b><small>${t==='scale'?'1–5 scale':t==='num'?'Number':'Written answer'}</small></span><button class="btn sm" data-a="fqUp" data-i="${i}" ${i===0?'disabled':''} aria-label="Move up">↑</button><button class="btn sm" data-a="fqDown" data-i="${i}" ${i===qs.length-1?'disabled':''} aria-label="Move down">↓</button><button class="link danger" data-a="fqDel" data-i="${i}">Remove</button></div>`).join('')||'<p class="note">No questions. Add at least one.</p>'}
+  <label for="fqnew">New question</label><input id="fqnew" data-f="fqNew" value="${esc(S.fqNew||'')}" placeholder="e.g. How is your knee feeling?" autocomplete="off">
+  <div class="row" style="margin-top:8px;flex-wrap:wrap"><select data-f="fqType" aria-label="Answer type"><option value="text"${S.fqType==='text'||!S.fqType?' selected':''}>Written answer</option><option value="scale"${S.fqType==='scale'?' selected':''}>1–5 scale</option><option value="num"${S.fqType==='num'?' selected':''}>Number</option></select><button type="button" class="btn" data-a="fqAdd">Add question</button></div>
+  <div class="row end" style="margin-top:14px;flex-wrap:wrap"><button type="button" class="link" data-a="fqReset">Reset to standard questions</button><span style="flex:1"></span><button type="button" class="btn" data-a="mClose">Cancel</button><button type="button" class="btn pri" data-a="fqSave">Save questions</button></div>`,true)}
+function mtSheet(){const list=tset().msgTpls||[];
+  sheet(`<h3>Message templates</h3><p class="note">Saved messages you can drop into the box, edit, then send. They work for every client.</p>
+  ${list.length?`<div class="pick">${list.map((t,i)=>`<div class="row" style="flex-wrap:nowrap;align-items:stretch"><button type="button" style="flex:1;text-align:start;min-height:44px;border:1px solid var(--line);background:var(--fld);border-radius:10px;padding:8px 12px" data-a="mtUse" data-i="${i}">${esc(t.length>90?t.slice(0,90)+'…':t)}</button><button type="button" class="link danger" data-a="mtDel" data-i="${i}">Delete</button></div>`).join('')}</div>`:'<p class="note">No templates yet. Type a message below, or save the one in the message box.</p>'}
+  <label for="mtnew">New template</label><textarea id="mtnew" data-f="mtNew" style="min-height:70px" placeholder="e.g. Great work this week. Same time next week?">${esc(S.mtNew||'')}</textarea>
+  <div class="row end" style="margin-top:12px;flex-wrap:wrap">${(S.msgin||'').trim()?'<button type="button" class="btn" data-a="mtSaveCur">Save message in box</button>':''}<button type="button" class="btn" data-a="mClose">Close</button><button type="button" class="btn pri" data-a="mtAdd">Add template</button></div>`,true)}
 
 // Habits (trainer sets them, client checks them off each day; stored on the day's log)
 function habitsToday(c){const H=c.habits||[];const d=(S.nutri||{})[today()]||{};if(!H.length&&!d.steps)return'';const done=d.habits||{};const n=H.filter(h=>done[h.id]).length;
@@ -1802,6 +1831,7 @@ const A={
   nMeal:b=>{S.nf.meal=b.dataset.k;nSheet()},
   nMode:b=>{S.nf.mode=b.dataset.k;nSheet()},
   nPickFood:b=>pickFood(FOODS[+b.dataset.k]),
+  nPortion:b=>{S.nf.amt=b.dataset.k;S.nf.unit=b.dataset.u;nSheet()},
   nPickFood2:b=>{const x=(FOODS2||[])[+b.dataset.k];if(x)pickFood(x)},
   nPickUsda:b=>{const x=(S.usda||[])[+b.dataset.k];if(x)pickFood(x)},
   nScan:()=>scanOpen(),
@@ -1859,20 +1889,37 @@ const A={
   htab:b=>{S.htab=b.dataset.k;render()},
   openWeek:b=>go('client',{cid:b.dataset.id,tab:'week',open:null}),
   wkNav:b=>{S.wk=wk0()+ +b.dataset.k*6048e5;S.wk=xWeek(S.wk+864e5*2);render()},
-  wkCopy:()=>{const c=cl(cur());c.plan=c.plan||{};let n=0;const pairs=weekDays(wk0()).map(ms=>[dkey(ms),dkey(ms-6048e5+3600e3*12)]);pairs.push([wkKey(wk0()),wkKey(xWeek(wk0()-3*864e5))]);
-    pairs.forEach(([k,pk])=>{const prev=c.plan[pk]||[];
-      if(prev.length&&!(c.plan[k]||[]).length){c.plan[k]=prev.map(it=>({...it,id:uid()}));n+=prev.length}});
-    if(!n){toast('Nothing to copy, or those days already have workouts');return}saveClient(c);render();toast(`Copied ${n} workout${n>1?'s':''}`)},
-  planAdd:b=>{S.pk=b.dataset.k;S.pmode=S.pmode||'trainer';planSheet()},
+  wkCopy:async()=>{const c=cl(cur());c.plan=c.plan||{};const pairs=weekDays(wk0()).map(ms=>[dkey(ms),dkey(ms-6048e5+3600e3*12)]);pairs.push([wkKey(wk0()),wkKey(xWeek(wk0()-3*864e5))]);
+    const todo=[];pairs.forEach(([k,pk])=>(c.plan[pk]||[]).forEach(it=>{if(!(c.plan[k]||[]).some(x=>x.pid===it.pid&&x.did===it.did&&x.mode===it.mode&&(x.at||'')===(it.at||'')))todo.push([k,it])}));
+    if(!todo.length){toast('Nothing new to copy from last week');return}
+    if(!await ask(`Copy ${todo.length} workout${todo.length>1?'s':''} from last week into this week? Workouts already planned stay as they are.`,'Copy'))return;
+    todo.forEach(([k,it])=>{(c.plan[k]=c.plan[k]||[]).push({...it,id:uid()})});saveClient(c);render();toast(`Copied ${todo.length} workout${todo.length>1?'s':''}`)},
+  wkCopyNext:async()=>{const c=cl(cur());c.plan=c.plan||{};const pairs=weekDays(wk0()).map(ms=>[dkey(ms+6048e5),dkey(ms)]);pairs.push([wkKey(wk0()+6048e5),wkKey(wk0())]);
+    const todo=[];pairs.forEach(([k,pk])=>(c.plan[pk]||[]).forEach(it=>{if(!(c.plan[k]||[]).some(x=>x.pid===it.pid&&x.did===it.did&&x.mode===it.mode&&(x.at||'')===(it.at||'')))todo.push([k,it])}));
+    if(!todo.length){toast('Nothing new to copy to next week');return}
+    if(!await ask(`Copy this week's ${todo.length} workout${todo.length>1?'s':''} to next week? Anything already planned next week stays, and duplicates are skipped.`,'Copy'))return;
+    todo.forEach(([k,it])=>{(c.plan[k]=c.plan[k]||[]).push({...it,id:uid()})});saveClient(c);render();toast(`Copied ${todo.length} workout${todo.length>1?'s':''} to next week`)},
+  planAdd:b=>{S.pk=b.dataset.k;S.pmode=S.pmode||'trainer';S.ptime='';S.plen=60;S.prep=1;planSheet()},
   pmode:b=>{S.pmode=b.dataset.k;planSheet()},
-  planPick:b=>{const c=cl(cur());c.plan=c.plan||{};(c.plan[S.pk]=c.plan[S.pk]||[]).push({id:uid(),pid:b.dataset.p,did:b.dataset.d,mode:S.pmode});saveClient(c);closeSheet();render()},
+  planPick:b=>{const c=cl(cur());c.plan=c.plan||{};const any=S.pk.startsWith('wk-');const reps=Math.min(12,Math.max(1,+S.prep||1));let n=0,skip=0;
+    for(let w=0;w<reps;w++){const k=any?wkKey(xWeek(keyMs(S.pk))+w*6048e5):dkey(keyMs(S.pk)+w*6048e5);
+      const it={id:uid(),pid:b.dataset.p,did:b.dataset.d,mode:S.pmode,...(!any&&S.ptime?{at:S.ptime,...(+S.plen&&+S.plen!==60?{len:+S.plen}:{})}:{})};
+      if((c.plan[k]||[]).some(x=>x.pid===it.pid&&x.did===it.did&&x.mode===it.mode&&(x.at||'')===(it.at||''))){skip++;continue}
+      (c.plan[k]=c.plan[k]||[]).push(it);n++}
+    saveClient(c);closeSheet();render();toast(n?(reps>1?`Planned ${n} week${n>1?'s':''}${skip?' ('+skip+' already planned)':''}`:'Planned'):'Already planned then')},
+  planRepeat:async()=>{const c=cl(cur());c.plan=c.plan||{};const it=planOf(c,S.pk).find(x=>x.id===S.pid);if(!it)return;const any=S.pk.startsWith('wk-');
+    if(!await ask('Repeat this workout weekly for the next 4 weeks? Weeks that already have it are skipped.','Repeat'))return;let n=0;
+    for(let w=1;w<=4;w++){const k=any?wkKey(xWeek(keyMs(S.pk))+w*6048e5):dkey(keyMs(S.pk)+w*6048e5);
+      if((c.plan[k]||[]).some(x=>x.pid===it.pid&&x.did===it.did&&x.mode===it.mode&&(x.at||'')===(it.at||'')))continue;
+      (c.plan[k]=c.plan[k]||[]).push({...it,id:uid()});n++}
+    saveClient(c);closeSheet();render();toast(n?`Repeated into ${n} more week${n>1?'s':''}`:'Already planned in those weeks')},
   planItem:b=>{const c=cur(),k=b.dataset.k,it=planOf(c,k).find(x=>x.id===b.dataset.id);if(!it)return;const f=findDay(c,it.pid,it.did);S.pk=k;S.pid=it.id;
     const canSolo=f&&!f.d.trainerOnly;
     const any=k.startsWith('wk-');
     sheet(`<h3>${esc(f?f.d.name:'Workout')}</h3><p class="note">${any?'Anytime, '+esc(wkLabel(xWeek(keyMs(k)))):esc(fDate(keyMs(k)))} · ${it.mode==='solo'?'On their own':'With you'}</p>${any?'':`<label class="ptime">Time <span class="mute">(optional${tset().cal&&it.mode!=='solo'?', shows in your calendar':''})</span><input type="time" data-f="ptime" value="${esc(it.at||'')}"></label>${it.at?`<label class="ptime">Length <select data-f="plen">${[30,45,60,75,90,120].map(v=>`<option value="${v}"${(+it.len||60)===v?' selected':''}>${v<120?v+' min':'2 hours'}</option>`).join('')}</select></label>`:''}`}<div class="pick">
       ${any?'':it.mode==='solo'?'<button type="button" data-a="planMode" data-k="trainer">Make it a session with you</button>':canSolo?'<button type="button" data-a="planMode" data-k="solo">Let them do it on their own</button>':'<button type="button" disabled>Trainer-only workout<small>Turn on "Client can see" on this day to assign it solo</small></button>'}
       ${f&&it.mode==='trainer'?`<button type="button" data-a="planStart">Start this workout now</button>`:''}
-      <button type="button" data-a="planMove">${any?'Set a specific day':'Move to another day'}</button><button type="button" data-a="planDel">Remove ${any?'from this week':'from '+esc(DN[(new Date(keyMs(k)).getDay()+6)%7])}</button></div>
+      <button type="button" data-a="planRepeat">Repeat weekly for 4 weeks</button><button type="button" data-a="planMove">${any?'Set a specific day':'Move to another day'}</button><button type="button" data-a="planDel">Remove ${any?'from this week':'from '+esc(DN[(new Date(keyMs(k)).getDay()+6)%7])}</button></div>
       <div class="row end" style="margin-top:14px"><button class="btn" data-a="mClose">Close</button></div>`)},
   planMode:b=>{const c=cl(cur()),it=planOf(c,S.pk).find(x=>x.id===S.pid);if(!it)return;it.mode=b.dataset.k;saveClient(c);closeSheet();render()},
   planDel:()=>{const c=cl(cur()),k=S.pk,it=planOf(c,k).find(x=>x.id===S.pid);c.plan[k]=planOf(c,k).filter(x=>x.id!==S.pid);if(!c.plan[k].length)delete c.plan[k];saveClient(c);closeSheet();render();if(it)toastUndo('Workout removed from the plan',()=>{const c2=cl(S.clients[c.id]);c2.plan=c2.plan||{};(c2.plan[k]=c2.plan[k]||[]).push(it);saveClient(c2);render()})},
@@ -1928,12 +1975,21 @@ const A={
   tplAddDay:b=>{const t=S.templates[b.dataset.id];if(!t)return;S.draft={tpl:t.id,day:fixDay({id:uid(),name:'Day '+(t.days.length+1),exercises:[]}),wu:'',cd:''};go('editor')},
   tplNew:()=>{S.imp={tpl:true,text:'',days:null,pname:'New template'};go('import')},
   tplSave:async b=>{const c=cur(),p=(c.programs||[]).find(x=>x.id===b.dataset.p);if(!p)return;const v=await askText('Template name',p.name,'Save template');if(!v||!v.trim())return;
-    saveTpl({id:uid(),name:v.trim(),days:cl(p.days).map(d=>{const f=fixDay(d);delete f.trainerOnly;return f})});toast('Saved. Use it on any client with "Use a template"')},
-  tplUse:()=>{const ts=Object.values(S.templates||{}).sort((a,b)=>(a.name||'').localeCompare(b.name||''));const H=t=>`<p class="mgrp">${t}</p>`;sheet(`<h3>Use a template</h3><p class="note">Adds a copy to ${esc(cur().name)}'s program. You can change it after, and the template stays the same.</p>${ts.length?H('Your templates')+`<div class="pick">${ts.map(t=>`<button type="button" data-a="tplPick" data-id="${esc(t.id)}">${esc(t.name)}<small>${esc(t.days.map(d=>d.name).join(' · '))}</small></button>`).join('')}</div>`:''}${H('Trainvo programs')}<div class="pick">${STARTERS.map(t=>`<button type="button" data-a="tplPick" data-id="${t.id}">${esc(t.name)}<small>${esc(t.desc)}</small></button>`).join('')}</div><div class="row end" style="margin-top:14px"><button class="btn" data-a="mClose">Cancel</button></div>`)},
-  stView:b=>{const t=STARTERS.find(x=>x.id===b.dataset.id);if(!t)return;const ds=starterDays(t);sheet(`<h3>${esc(t.name)}</h3><p class="note">${esc(t.desc)}</p>${ds.map(d=>`<h4 style="margin:14px 0 4px">${esc(d.name)}</h4><ol class="stl">${d.exercises.map(e=>`<li>${esc(e.name)} <span class="mute">${esc(exSum(e))}</span></li>`).join('')}</ol>`).join('')}<div class="row end" style="margin-top:14px"><button class="btn" data-a="mClose">Close</button><button class="btn pri" data-a="stCopy" data-id="${t.id}">Save a copy</button></div>`)},
-  stCopy:b=>{const t=STARTERS.find(x=>x.id===b.dataset.id);if(!t)return;const id=uid();saveTpl({id,name:t.name,days:starterDays(t)});closeSheet();render();toast('Saved to your templates. Rename or change it any time')},
+    saveTpl({id:uid(),name:copyName(v.trim(),Object.values(S.templates||{}).map(x=>x.name)),days:cl(p.days).map(d=>{const f=fixDay(d);delete f.trainerOnly;return f})});toast('Saved. Use it on any client with "Use a template"')},
+  tplUse:()=>{S.tplq2='';S.tplFor=S.cid;sheet(`<h3>Use a template</h3><p class="note">Adds a copy to ${esc(cur().name)}'s program. You can change it after, and the template stays the same.</p><input type="search" placeholder="Search templates and exercises" data-f="tplq2" aria-label="Search templates" autocomplete="off"><div id="tplpicklist">${tplPickList()}</div><div class="row end" style="margin-top:14px"><button class="btn" data-a="mClose">Cancel</button></div>`)},
+  tplUseOne:b=>{S.tplUseId=b.dataset.id;const cs=sorted();sheet(`<h3>Use this template</h3><p class="note">Adds a copy to the client's program. The template stays the same.</p><div class="pick">${cs.map(c=>`<button type="button" data-a="tplUseFor" data-id="${esc(c.id)}">${esc(c.name)}<small>${esc(c.goal||'')}</small></button>`).join('')||'<p class="note">No clients yet.</p>'}</div><div class="row end" style="margin-top:14px"><button class="btn" data-a="mClose">Cancel</button></div>`)},
+  tplUseFor:b=>{const t=S.templates[S.tplUseId];const c0=S.clients[b.dataset.id];if(!t||!c0)return;const c=cl(c0);c.programs=c.programs||[];
+    c.programs.push({id:uid(),name:t.name,days:cl(t.days).map(d=>({...d,id:uid(),exercises:d.exercises.map(e=>({...e,id:uid()}))}))});saveClient(c);closeSheet();render();toast(`Added ${t.name} to ${c.name.split(' ')[0]}`)},
+  tplPreview:b=>{const t=S.templates[b.dataset.id];if(!t)return;sheet(`<h3>${esc(t.name)}</h3>${tplDaysHtml(t.days)}<div class="row end" style="margin-top:14px"><button class="btn" data-a="mClose">Close</button><button class="btn pri" data-a="tplUseOne" data-id="${esc(t.id)}">Use</button></div>`)},
+  tplDup:b=>{const t=S.templates[b.dataset.id];if(!t)return;const name=copyName(t.name,Object.values(S.templates||{}).map(x=>x.name));
+    saveTpl({id:uid(),name,days:cl(t.days).map(d=>({...d,id:uid(),exercises:(d.exercises||[]).map(e=>({...e,id:uid()}))}))});render();toast('Duplicated as '+name)},
+  stView:b=>{const t=STARTERS.find(x=>x.id===b.dataset.id);if(!t)return;sheet(`<h3>${esc(t.name)}</h3><p class="note">${esc(t.desc)}</p>${tplDaysHtml(starterDays(t))}<div class="row end" style="margin-top:14px"><button class="btn" data-a="mClose">Close</button><button class="btn pri" data-a="stCopy" data-id="${t.id}">Save a copy</button></div>`)},
+  stCopy:b=>{const t=STARTERS.find(x=>x.id===b.dataset.id);if(!t)return;const name=copyName(t.name,Object.values(S.templates||{}).map(x=>x.name));
+    saveTpl({id:uid(),name,days:starterDays(t)});closeSheet();render();toast('Saved as '+name+'. Rename or change it any time')},
   tplPick:b=>{const st=STARTERS.find(x=>x.id===b.dataset.id);const t=st?{name:st.name,days:starterDays(st)}:S.templates[b.dataset.id];if(!t)return;const c=cl(cur());c.programs=c.programs||[];
     c.programs.push({id:uid(),name:t.name,days:cl(t.days).map(d=>({...d,id:uid(),exercises:d.exercises.map(e=>({...e,id:uid()}))}))});saveClient(c);closeSheet();render();toast(`Added ${t.name}`)},
+  tplPickView:b=>{const st=STARTERS.find(x=>x.id===b.dataset.id);const t=st?{name:st.name,desc:st.desc,days:starterDays(st)}:S.templates[b.dataset.id];if(!t)return;
+    sheet(`<h3>${esc(t.name)}</h3>${t.desc?`<p class="note">${esc(t.desc)}</p>`:''}${tplDaysHtml(t.days)}<div class="row end" style="margin-top:14px"><button class="btn" data-a="tplUse">Back</button><button class="btn pri" data-a="tplPick" data-id="${esc(b.dataset.id)}">Use this template</button></div>`)},
   tplRename:async b=>{const t=S.templates[b.dataset.id];const v=await askText('Rename template',t.name);if(v&&v.trim()){saveTpl({...t,name:v.trim()});render()}},
   tplDel:async b=>{const t=S.templates[b.dataset.id];if(!await ask(`Delete the template "${t.name}"? Clients who already have it keep their copy.`,'Delete','d'))return;delTpl(t.id);render()},
   eSS:b=>{const e=S.draft.day.exercises[+b.dataset.i];e.ss=!e.ss;render()},
@@ -2074,12 +2130,25 @@ const A={
   formOpen:b=>{S.fk=b.dataset.k;S.fa={};formSheet(S.fk)},
   formScale:b=>{S.fa=S.fa||{};S.fa[b.dataset.k]=+b.dataset.v;b.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))},
   formSubmit:()=>{const k=S.fk,A=S.fa||{};if(!Object.values(A).some(v=>v!==''&&v!=null)){toast('Answer at least one question');return}const c=cur();
-    saveEntry({id:uid(),cid:c.id,kind:'form',by:'client',form:k,answers:A,at:Date.now()});
+    saveEntry({id:uid(),cid:c.id,kind:'form',by:'client',form:k,answers:A,qs:formQs(k,c),at:Date.now()});
     if(k==='checkin'&&num(A.weight)>0)saveMeasure({id:uid(),cid:c.id,by:'client',date:Date.now(),weight:String(num(A.weight)),notes:'From weekly check-in'});
     closeSheet();render();toast('Sent')},
   formView:b=>{const e=(S.entries||{})[b.dataset.id];if(!e)return;sheet(`<h3>${esc((FORMS[e.form]||{}).title||'Form')}</h3><p class="note">${esc(fDate(e.at||Date.now()))}</p>${formAnswers(e)}<div class="row end" style="margin-top:12px"><button class="btn pri" data-a="mClose">Close</button></div>`)},
   formSend:async()=>{const c=cl(cur());const first=c.name.split(' ')[0];if(!await ask(`Send ${first} the intake form? They'll see it next time they open Trainvo, under Messages.`,'Send'))return;c.forms={...(c.forms||{}),intake:Date.now()};saveClient(c);render();toast('Intake form sent')},
   formCheckin:()=>{const c=cl(cur());c.forms={...(c.forms||{}),checkin:!(c.forms&&c.forms.checkin)};saveClient(c);render();toast(c.forms.checkin?'Weekly check-in on':'Weekly check-in off')},
+  formPreview:b=>formPreviewSheet(b.dataset.k),
+  formCust:b=>{S.fcust=b.dataset.k;S.fqDraft=cl(formQs(S.fcust,cur()));S.fqNew='';S.fqType='text';formCustSheet()},
+  fqUp:b=>{const i=+b.dataset.i;if(i>0){[S.fqDraft[i-1],S.fqDraft[i]]=[S.fqDraft[i],S.fqDraft[i-1]];formCustSheet()}},
+  fqDown:b=>{const i=+b.dataset.i;if(i<S.fqDraft.length-1){[S.fqDraft[i+1],S.fqDraft[i]]=[S.fqDraft[i],S.fqDraft[i+1]];formCustSheet()}},
+  fqDel:b=>{S.fqDraft.splice(+b.dataset.i,1);formCustSheet()},
+  fqAdd:()=>{const q=(S.fqNew||'').trim();if(!q){toast('Type the question first');return}S.fqDraft.push(['q'+uid(),q,S.fqType||'text']);S.fqNew='';formCustSheet()},
+  fqSave:()=>{if(!S.fqDraft.length){toast('Keep at least one question');return}const c=cl(cur());c.forms={...(c.forms||{}),custom:{...((c.forms||{}).custom||{}),[S.fcust]:S.fqDraft}};saveClient(c);closeSheet();render();toast('Questions saved')},
+  fqReset:async()=>{if(!await ask('Go back to the standard questions for this client?','Reset'))return;const c=cl(cur());const custom={...((c.forms||{}).custom||{})};delete custom[S.fcust];c.forms={...(c.forms||{}),custom};saveClient(c);closeSheet();render();toast('Standard questions restored')},
+  mtOpen:()=>{S.mtNew='';mtSheet()},
+  mtUse:b=>{const t=(tset().msgTpls||[])[+b.dataset.i];if(t==null)return;S.msgin=(S.msgin||'').trim()?S.msgin.replace(/\s+$/,'')+'\n'+t:t;closeSheet();render();setTimeout(()=>{const i=document.getElementById('msgin');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},60)},
+  mtDel:async b=>{const list=(tset().msgTpls||[]).slice();list.splice(+b.dataset.i,1);if(await setTset({msgTpls:list}))mtSheet()},
+  mtAdd:async()=>{const t=(S.mtNew||'').trim();if(!t){toast('Type the template first');return}const list=[...(tset().msgTpls||[]),t.slice(0,1000)].slice(0,50);if(await setTset({msgTpls:list})){S.mtNew='';mtSheet();toast('Template saved')}},
+  mtSaveCur:async()=>{const t=(S.msgin||'').trim();if(!t)return;const list=[...(tset().msgTpls||[]),t.slice(0,1000)].slice(0,50);if(await setTset({msgTpls:list})){mtSheet();toast('Template saved')}},
   habTog:b=>{const id=b.dataset.id;const d=cl((S.nutri||{})[today()]||{day:today(),items:[],water:0});d.habits={...(d.habits||{})};if(d.habits[id])delete d.habits[id];else d.habits[id]=1;saveNutri(d);render()},
   habAdd:()=>{S.habName='';sheet(`<form data-s="habSave"><h3>New daily habit</h3><label for="habn">Habit</label><input id="habn" data-f="habName" placeholder="e.g. 10,000 steps, 8 hours of sleep, 2 L of water" maxlength="60" autocomplete="off"><p class="note">Your client checks it off each day on their Training tab.</p><div class="row end" style="margin-top:12px"><button type="button" class="btn" data-a="mClose">Cancel</button><button class="btn pri">Add</button></div></form>`)},
   habSave:()=>{const n=(S.habName||'').trim();if(!n){toast('Name the habit');return}const c=cl(cur());c.habits=(c.habits||[]).concat({id:uid(),name:n}).slice(0,12);saveClient(c);closeSheet();render()},
@@ -2224,10 +2293,16 @@ const A={
 };
 function confirmAlt(e){toast('Sets already logged. Use Swap to replace it.');return false}
 function sig(list){return JSON.stringify(list.map(e=>[(e.name||'').trim().toLowerCase(),e.type,e.sets.length,!!e.ss]))}
+function tplPickList(){const q=S.tplq2||'';const ts=Object.values(S.templates||{}).sort((a,b)=>(a.name||'').localeCompare(b.name||'')).filter(t=>tplMatch(t,q));
+  const sts=STARTERS.filter(t=>tplMatch({...t,days:starterDays(t)},q));const H=t=>`<p class="mgrp">${t}</p>`;
+  const row=(id,name,sub)=>`<div class="row" style="flex-wrap:nowrap;align-items:stretch"><button type="button" style="flex:1;text-align:start;min-height:44px;border:1px solid var(--line);background:var(--fld);border-radius:10px;padding:8px 12px" data-a="tplPick" data-id="${esc(id)}">${esc(name)}<small style="color:var(--mute);display:block">${esc(sub)}</small></button><button type="button" class="btn sm" data-a="tplPickView" data-id="${esc(id)}">See exercises</button></div>`;
+  return`${ts.length?H('Your templates')+`<div class="pick">${ts.map(t=>row(t.id,t.name,t.days.map(d=>d.name).join(' · '))).join('')}</div>`:''}${sts.length?H('Trainvo programs')+`<div class="pick">${sts.map(t=>row(t.id,t.name,t.desc)).join('')}</div>`:''}${!ts.length&&!sts.length?'<p class="note">No templates match that search.</p>':''}`}
 function planSheet(){const c=cur(),any=S.pk.startsWith('wk-');if(any)S.pmode='solo';const solo=S.pmode==='solo';const ms=keyMs(S.pk);
   const opts=(c.programs||[]).flatMap(p=>p.days.map(d=>({p,d}))).filter(x=>!solo||!x.d.trainerOnly);
   sheet(`<h3>${any?'Anytime this week':esc(fDate(ms))}</h3>${any?`<p class="note">${esc(wkLabel(xWeek(ms)))}. ${esc((c.name||'').split(' ')[0])} does it on their own, on whatever day works. It shows as missed if the week ends without it.</p>`:`<div class="seg" style="margin:0 0 6px"><button type="button" class="${solo?'':'on'}" data-a="pmode" data-k="trainer">With you</button><button type="button" class="${solo?'on':''}" data-a="pmode" data-k="solo">On their own</button></div>
   <p class="note">${solo?'They\'ll see it in their week and can start it themselves. Trainer-only days are hidden here.':'A session you run together. They see "Session with you" on that day.'}</p>`}
+  ${any?'':`<div class="row" style="flex-wrap:wrap;align-items:end"><label class="ptime" style="flex:1 1 140px">Time <span class="mute">(optional)</span><input type="time" data-f="ptimeNew" value="${esc(S.ptime||'')}"></label><label class="ptime" style="flex:1 1 120px">Length <select data-f="plenNew">${[30,45,60,75,90,120].map(v=>`<option value="${v}"${(+S.plen||60)===v?' selected':''}>${v<120?v+' min':'2 hours'}</option>`).join('')}</select></label></div>`}
+  <label class="ptime">Repeat <select data-f="prep">${[1,2,3,4,6,8,12].map(v=>`<option value="${v}"${(+S.prep||1)===v?' selected':''}>${v===1?'Just this week':'Weekly for '+v+' weeks'}</option>`).join('')}</select></label>
   ${opts.length?`<div class="pick">${opts.map(x=>`<button type="button" data-a="planPick" data-p="${esc(x.p.id)}" data-d="${esc(x.d.id)}">${esc(x.d.name)}<small>${esc(x.p.name)} · ${plur(x.d.exercises.length,'exercise')}${x.d.trainerOnly?' · trainer only':''}</small></button>`).join('')}</div>`:'<p class="note">No workouts to pick. Add a program day first, or turn on "Client can see" for one.</p>'}
   <div class="row end" style="margin-top:14px"><button class="btn" data-a="mClose">Cancel</button></div>`)}
 function bests(s){const out=[];const prev=Object.values(S.sessions).filter(x=>x.cid===s.cid&&x.status==='done'&&x.id!==s.id&&x.start<s.start);
@@ -2285,13 +2360,14 @@ function loadFoods2(){if(FOODS2||foods2P)return foods2P;foods2P=fetch('foods-usd
 function foodSearch2(q,skip){if(!FOODS2)return[];q=(q||'').trim().toLowerCase();if(q.length<2)return[];const w=q.split(/\s+/);
   const hit=(l,t)=>l.includes(t)||(t.length>3&&t.endsWith('es')&&l.includes(t.slice(0,-2)))||(t.length>2&&t.endsWith('s')&&l.includes(t.slice(0,-1)));
   const re=w.map(t=>new RegExp('(^|[^a-z])'+t.replace(/e?s$/,'').replace(/[.*+?^${}()|[\]\\]/g,'\\$&')));
-  const R=[];for(let i=0;i<FOODS2.length;i++){const l=FOODS2[i].n.toLowerCase();if(w.every(t=>hit(l,t))&&!skip.has(l))R.push({i,l,s:re.filter(r=>r.test(l)).length*100+(re[0].test(l.split(',')[0])?50:0)-l.length/4})}
+  const fr=foodFreq();const R=[];for(let i=0;i<FOODS2.length;i++){const l=FOODS2[i].n.toLowerCase();if(w.every(t=>hit(l,t))&&!skip.has(l))R.push({i,l,s:(fr[l]||0)*1000+re.filter(r=>r.test(l)).length*100+(re[0].test(l.split(',')[0])?50:0)-l.length/4})}
   return R.sort((a,b)=>b.s-a.s).slice(0,10)}
-function pickFood(fd){S.nf.fd=fd;S.nf.unit=fd.units[0][0];S.nf.amt=fd.units[0][0]==='g'?'100':'1';nSheet();setTimeout(()=>{const i=document.getElementById('namt');if(i){i.focus();i.select()}},60)}
+function foodFreq(){const m={};Object.values(S.nutri||{}).forEach(d=>(d.items||[]).forEach(x=>{const k=((x.q&&x.q.food)||x.name||'').trim().toLowerCase();if(k)m[k]=(m[k]||0)+1}));return m}
+function pickFood(fd){S.nf.fd=fd;const u=fd.units.find(x=>x[0]!=='g'&&x[0]!=='oz')||fd.units[0];S.nf.unit=u[0];S.nf.amt=u[0]==='g'?'100':'1';nSheet();setTimeout(()=>{const i=document.getElementById('namt');if(i){i.focus();i.select()}},60)}
 function foodSearch(q){q=(q||'').trim().toLowerCase();if(!q)return[];const w=q.split(/\s+/);
   const hit=(l,t)=>l.includes(t)||(t.length>3&&t.endsWith('es')&&l.includes(t.slice(0,-2)))||(t.length>2&&t.endsWith('s')&&l.includes(t.slice(0,-1)));
   const wb=(l,t)=>new RegExp('(^|[^a-z])'+t.replace(/e?s$/,'')).test(l);
-  return FOODS.map((x,i)=>({x,i,l:x.n.toLowerCase()})).filter(o=>w.every(t=>hit(o.l,t))).sort((a,b)=>(w.filter(t=>wb(b.l,t)).length-w.filter(t=>wb(a.l,t)).length)||a.i-b.i).slice(0,8)}
+  const fr=foodFreq();return FOODS.map((x,i)=>({x,i,l:x.n.toLowerCase()})).filter(o=>w.every(t=>hit(o.l,t))).sort((a,b)=>((fr[b.l]||0)-(fr[a.l]||0))||(w.filter(t=>wb(b.l,t)).length-w.filter(t=>wb(a.l,t)).length)||a.i-b.i).slice(0,8)}
 function unitLabel(a,u){const n=num(a);u=String(u||'').replace(/^1\s+/,'');if(n===1||['g','oz','fl oz','tbsp','tsp'].includes(u)||/s$|\)$/.test(u))return`${r1(n)} ${u}`;if(u==='half cup')return`${r1(n)} half cups`;return`${r1(n)} ${u}${/(sh|ch|x)$/.test(u)?'es':'s'}`}
 function foodCalc(){const f=S.nf,fd=f.fd;if(!fd)return null;const u=fd.units.find(x=>x[0]===f.unit)||fd.units[0];const g=num(f.amt)*u[1];const k=g/100;
   const m={};Object.entries(fd.m||{}).forEach(([key,v])=>{if(v!=null&&!isNaN(v))m[key]=v*k});return{g,cal:fd.cal*k,p:fd.p*k,c:fd.c*k,f:fd.f*k,m}}
@@ -2354,11 +2430,12 @@ async function saveCustomFood(x){x={id:uid(),n:x.n.trim().slice(0,80),serv:(x.se
   if(mode==='client'){const d=cl((S.nutri||{})[SAVED]||{day:SAVED,items:[]});d.foods=(d.foods||[]).filter(y=>y.n.toLowerCase()!==x.n.toLowerCase());d.foods.unshift(x);d.foods=d.foods.slice(0,200);saveNutri(d);return true}
   const list=(tset().foods||[]).filter(y=>y.n.toLowerCase()!==x.n.toLowerCase());list.unshift(x);return setTset({foods:list.slice(0,300)})}
 function savedMeals(){return(((S.nutri||{})[SAVED]||{}).meals)||[]}
-function nSheet(){const f=S.nf;const seen=new Set();const rec=[];Object.values(S.nutri||{}).sort((a,b)=>b.day.localeCompare(a.day)).forEach(d=>(d.items||[]).slice().reverse().forEach(x=>{const k=x.name.toLowerCase();if(!seen.has(k)&&rec.length<12){seen.add(k);rec.push(x)}}));S._recent=rec;
+function nSheet(){const f=S.nf;const seen=new Map();Object.values(S.nutri||{}).sort((a,b)=>b.day.localeCompare(a.day)).forEach(d=>(d.items||[]).slice().reverse().forEach(x=>{const k=x.name.toLowerCase();const e=seen.get(k);if(e)e.n++;else seen.set(k,{x,n:1,ord:seen.size})}));
+  const rec=[...seen.values()].sort((a,b)=>(b.n-a.n)||(a.ord-b.ord)).slice(0,12).map(e=>({...e.x,_n:e.n}));S._recent=rec;
   const T=tgt(cur());const manual=f.mode==='manual';const fd=f.fd||null;
   const top=`<h3>Add food</h3><div class="seg" style="margin:0 0 8px">${MEALS.map(m=>`<button type="button" class="${f.meal===m?'on':''}" data-a="nMeal" data-k="${m}">${m}</button>`).join('')}</div>
   ${savedMeals().length&&!fd?`<p class="note" style="margin:6px 0 4px">Saved meals · <button type="button" class="link" data-a="nMealsEdit">Edit</button></p><div class="recent">${savedMeals().map(sm=>{const st=dayTot({items:sm.items});return`<button type="button" data-a="nUseMeal" data-id="${esc(sm.id)}">${esc(sm.name)}<small>${sm.items.length} ${sm.items.length===1?'food':'foods'}${T.showCal?' · '+r0(st.cal)+' cal':''}</small></button>`}).join('')}</div>`:''}
-  ${rec.length&&!fd?`<p class="note" style="margin:6px 0 4px">Tap to add again</p><div class="recent">${rec.map((x,k)=>`<button type="button" data-a="nRecent" data-k="${k}">${esc(x.name)}<small>${[T.showCal&&x.cal?r0(num(x.cal))+' cal':'',x.p?r0(num(x.p))+'g P':''].filter(Boolean).join(' · ')}</small></button>`).join('')}</div>`:''}`;
+  ${rec.length&&!fd?`<p class="note" style="margin:6px 0 4px">Frequent &amp; recent · tap to add again</p><div class="recent">${rec.map((x,k)=>`<button type="button" data-a="nRecent" data-k="${k}">${esc(x.name)}<small>${[x._n>1?'×'+x._n:'',T.showCal&&x.cal?r0(num(x.cal))+' cal':'',x.p?r0(num(x.p))+'g P':''].filter(Boolean).join(' · ')}</small></button>`).join('')}</div>`:''}`;
   if(manual)return sheet(`<form data-s="nSave">${top}
   <label for="nfn">Food</label><input id="nfn" data-f="nf" data-k="name" value="${esc(f.name)}" placeholder="e.g. Chipotle chicken burrito bowl" autocomplete="off">
   <label for="nfs">Serving <span class="mute">(optional)</span></label><input id="nfs" data-f="nf" data-k="serv" value="${esc(f.serv||'')}" placeholder="e.g. bowl, sandwich, 1 cup" autocomplete="off">
@@ -2368,6 +2445,11 @@ function nSheet(){const f=S.nf;const seen=new Set();const rec=[];Object.values(S
   <div class="row" style="margin-top:12px"><button type="button" class="link" data-a="nMode" data-k="search">Search foods instead</button><span style="flex:1"></span><button type="button" class="btn" data-a="mClose">Cancel</button><button class="btn pri">Add</button></div></form>`,true);
   if(fd)return sheet(`<form data-s="nAddFood">${top}<div class="fpanel"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b>${esc(fd.n)}</b><button type="button" class="link" data-a="nUnpick">Change</button></div>${fd.cf?`<p class="note" style="margin:0">${fd.owner==='trainer'&&mode==='client'?'From your trainer':'Your food'} · ${r0(fd.cal)} cal per ${esc(fd.units[0][0])}</p>`:fd.src?`<p class="note" style="margin:0">${fd.src==='Brand'?'Branded food':'USDA'} · ${fd.cal} cal per 100 g</p>`:''}
   <div class="row" style="margin-top:8px;flex-wrap:nowrap"><input id="namt" inputmode="decimal" data-f="namt" value="${esc(f.amt)}" style="width:96px" aria-label="Amount"><select data-f="nunit" aria-label="Unit">${fd.units.map(([u])=>`<option${u===f.unit?' selected':''}>${esc(u)}</option>`).join('')}</select></div>
+  <div class="recent" style="margin-top:8px">${(()=>{const chips=[];const u0=fd.units.find(x=>x[0]!=='g'&&x[0]!=='oz');
+    if(u0&&!fd.cf)chips.push(['½ '+u0[0],'0.5',u0[0]],['1 '+u0[0],'1',u0[0]],['2 '+u0[0],'2',u0[0]]);
+    if(fd.units.some(x=>x[0]==='g'))[15,30,50,100,150].forEach(g=>chips.push([g+' g',String(g),'g']));
+    if(fd.units.some(x=>x[0]==='oz'))chips.push(['1 oz','1','oz'],['4 oz','4','oz']);
+    return chips.map(([l,a,u])=>`<button type="button" data-a="nPortion" data-k="${a}" data-u="${esc(u)}">${esc(l)}</button>`).join('')})()}</div>
   <p class="fprev" id="nprev">${foodPrev()}</p>${fd.cf?'':'<p class="note" style="margin:0">Estimates from typical values. Check the label for exact numbers.</p>'}</div>
   <div class="row end" style="margin-top:12px"><button type="button" class="btn" data-a="mClose">Cancel</button><button class="btn pri">Add</button></div></form>`,true);
   sheet(`<form data-s="nAddFood">${top}<label for="nq">What did you eat?</label><div class="qrow"><input id="nq" type="search" data-f="nq" value="${esc(f.q||'')}" placeholder="Search foods, e.g. rice, eggs, banana" autocomplete="off"><button type="button" class="btn" data-a="nScan" aria-label="Scan a barcode">Scan</button><button type="button" class="btn" data-a="vlOpen" aria-label="Log food by voice">Voice</button></div>
@@ -2388,6 +2470,15 @@ function onField(e){const el=e.target,f=el.dataset.f;if(!f)return;const v=el.val
     case'q':{S.q=v;const l=document.getElementById('clist');if(l)l.innerHTML=clientCards();break}
     case'smName':S.smName=v;break;
     case'msgin':S.msgin=v;break;
+    case'ptimeNew':S.ptime=v;break;
+    case'plenNew':S.plen=+v||60;break;
+    case'prep':S.prep=+v||1;break;
+    case'tplq':{S.tplq=v;const l=document.getElementById('tpllist');if(l)l.innerHTML=tplList();break}
+    case'tplq2':{S.tplq2=v;const l=document.getElementById('tplpicklist');if(l)l.innerHTML=tplPickList();break}
+    case'fqNew':S.fqNew=v;break;
+    case'fqType':S.fqType=v;break;
+    case'mtNew':S.mtNew=v;break;
+    case'formDay':{const c=cl(cur());c.forms={...(c.forms||{}),checkinDay:+v};saveClient(c);render();break}
     case'jn':S.join[el.dataset.k]=v;break;
     case'vltext':S.vl.text=v;break;
     case'vlamt':{S.vl.rows[i].amt=v;const r=S.vl.rows[i];const p=el.closest('.vrow').querySelector('.fprev');const c=vCalc(r);const T=tgt(cur());if(p&&c)p.textContent=[T.showCal?Math.round(c.cal)+' cal':'','P '+r1(c.p)+'g','C '+r1(c.c)+'g','F '+r1(c.f)+'g'].filter(Boolean).join(' · ');break}
@@ -2439,7 +2530,7 @@ function onField(e){const el=e.target,f=el.dataset.f;if(!f)return;const v=el.val
     case'pkn':S.pick.n=v;break;
   }}
 document.addEventListener('input',onField);
-document.addEventListener('change',e=>{if(e.target.id==='photoIn'){photoAdd(e.target);return}if(e.target.dataset.f==='pkgVis'){A.pkgVis(e.target);return}if(e.target.dataset.f==='ptime'){A.ptime(e.target);return}if(e.target.dataset.f==='plen'){A.plen(e.target);return}if(e.target.dataset.f==='nfsave'){S.nf.save=e.target.checked;return}if(e.target.dataset.f==='hsdone'){onField(e);return}if(e.target.dataset.f==='st'||e.target.dataset.f==='at'){const t=toSec(e.target.value);if(t!==e.target.value){e.target.value=t;onField({target:e.target,type:'input'})}}if(e.target.dataset.f==='erest'){onField(e);return}const f=e.target.dataset.f;if(f==='itarget'||f==='nunit'||f==='vlfood'||f==='vlunit')onField(e)});
+document.addEventListener('change',e=>{if(e.target.id==='photoIn'){photoAdd(e.target);return}if(e.target.dataset.f==='pkgVis'){A.pkgVis(e.target);return}if(e.target.dataset.f==='ptime'){A.ptime(e.target);return}if(e.target.dataset.f==='plen'){A.plen(e.target);return}if(e.target.dataset.f==='nfsave'){S.nf.save=e.target.checked;return}if(e.target.dataset.f==='hsdone'){onField(e);return}if(e.target.dataset.f==='st'||e.target.dataset.f==='at'){const t=toSec(e.target.value);if(t!==e.target.value){e.target.value=t;onField({target:e.target,type:'input'})}}if(e.target.dataset.f==='erest'){onField(e);return}const f=e.target.dataset.f;if(['itarget','nunit','vlfood','vlunit','plenNew','prep','fqType','formDay','ptimeNew'].includes(f))onField(e)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.hidden)closeSheet()});
 boot();
 const APP_VER=(document.querySelector('meta[name=trainvo-version]')||{}).content||'';
