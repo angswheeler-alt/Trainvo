@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Trainvo</title>
-<meta name="trainvo-version" content="2026-12-21.3">
+<meta name="trainvo-version" content="2026-12-21.4">
 <script>try{var _th=localStorage.getItem('trainvo.theme');document.documentElement.dataset.theme=(_th==='light'||_th==='dark'||_th==='system')?_th:'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1a32c9">
@@ -362,6 +362,13 @@ const fSecs=v=>{const n=parseInt(v);if(!n&&n!==0)return(v||'?')+'s';if(n<120)ret
 const toSec=v=>{v=String(v||'').trim().toLowerCase();if(!v)return'';let m=v.match(/^(\d+):(\d{1,2})$/);if(m)return String(+m[1]*60+ +m[2]);m=v.match(/^(\d+(?:\.\d+)?)\s*(m|min|mins|minutes)$/);if(m)return String(Math.round(+m[1]*60));m=v.match(/^(\d+(?:\.\d+)?)\s*(h|hr|hrs|hours?)$/);if(m)return String(Math.round(+m[1]*3600));m=v.match(/^(\d+)\s*(s|sec|secs|seconds)?$/);return m?m[1]:v};
 const fDur=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return h?h+':'+pad(m)+':'+pad(s):m+':'+pad(s)};
 const initials=n=>(n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+const niceName=n=>String(n||'').trim().replace(/\s+/g,' ').split(' ').map(w=>w.split('-').map(p=>{
+  if(!p)return p;if(/^[A-Z]{2,4}$/.test(p))return p; // QA, AJ, initials stay
+  if(/^[A-Z][a-z]+[A-Z]/.test(p))return p; // McDonald, MacArthur, DeShawn typed as-is
+  if(/^mc[a-z]/i.test(p))return 'Mc'+p[2].toUpperCase()+p.slice(3).toLowerCase();
+  if(/^mac[a-z]/i.test(p)&&p.length>4)return 'Mac'+p[3].toUpperCase()+p.slice(4).toLowerCase();
+  if(/^o'[a-z]/i.test(p))return "O'"+p[2].toUpperCase()+p.slice(3).toLowerCase();
+  return p[0].toUpperCase()+p.slice(1).toLowerCase()}).join('-')).join(' ');
 function b64(u8){let b='';for(let i=0;i<u8.length;i+=8192)b+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(b).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
 async function enc(obj){const t=JSON.stringify(obj);try{if(window.CompressionStream){const st=new Blob([t]).stream().pipeThrough(new CompressionStream('deflate-raw'));return'Z'+b64(new Uint8Array(await new Response(st).arrayBuffer()))}}catch(e){}return'J'+b64(new TextEncoder().encode(t))}
 async function dec(t){const k=t[0];let b=t.slice(1).replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';const u8=Uint8Array.from(atob(b),c=>c.charCodeAt(0));
@@ -369,7 +376,8 @@ async function dec(t){const k=t[0];let b=t.slice(1).replace(/-/g,'+').replace(/_
 async function readCode(text){const m=(text||'').match(/RB1([PL])\s*:\s*([A-Za-z0-9_\-\s]+)/);if(!m)return null;try{return{kind:m[1],data:await dec(m[2].replace(/\s+/g,''))}}catch(e){console.warn(e);return{kind:'bad'}}}
 const APPURL='https://claude.ai/artifact/YHbuLVHuqRhz3FTMrLUCuk';
 const stripSess=x=>({id:x.id,start:x.start,end:x.end,dayName:x.dayName,did:x.did,pid:x.pid,notes:x.notes||'',exercises:x.exercises.map(e=>({id:e.id,name:e.name,type:e.type,notes:e.notes||'',sets:e.sets.map(z=>({r:z.r||'',w:z.w||'',t:z.t||'',ar:z.ar||'',aw:z.aw||'',at:z.at||'',done:!!z.done}))}))});
-function copyText(t,ta,msg){let ok=false;try{if(navigator.clipboard){navigator.clipboard.writeText(t).then(()=>toast(msg||'Copied')).catch(()=>{sel(ta);toast('Press and hold the text to copy it')});ok=true}}catch(e){}if(!ok){sel(ta);toast('Press and hold the text to copy it')}}
+function copyText(t,ta,msg){const done=()=>toast(msg||'Copied');const fail=()=>{try{const x=document.createElement('textarea');x.value=t;x.style.cssText='position:fixed;opacity:0';document.body.appendChild(x);x.focus();x.select();const ok=document.execCommand&&document.execCommand('copy');x.remove();if(ok){done();return}}catch(e){}sel(ta);toast(ta?'Press and hold the text to copy it':'Could not copy. Long-press the code to copy it by hand')};
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done).catch(fail);return}}catch(e){}fail()}
 function sel(ta){const el=ta&&document.getElementById(ta);if(el){el.focus();el.select()}}
 function toast(m){toast.u=null;toastEl.classList.remove('undo');toastEl.textContent=m;toastEl.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>toastEl.classList.remove('show'),2400)}
 function toastUndo(m,fn){toast.u=fn;toastEl.innerHTML=`<span>${esc(m)}</span><button type="button" class="undo-b">Undo</button>`;toastEl.classList.add('show','undo');clearTimeout(toast.t);toast.t=setTimeout(()=>{toastEl.classList.remove('show','undo');toast.u=null},5000)}
@@ -378,7 +386,7 @@ const themePref=()=>{try{const t=localStorage.getItem('trainvo.theme');return['l
 function applyTheme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem('trainvo.theme',t)}catch(e){}const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#f3f4f7':'#1a32c9'}
 const themeRow=()=>`<div style="padding:4px 2px"><b>Theme</b><small style="display:block;color:var(--mute)">On this device. Dark is the default.</small><div class="seg" style="margin-top:8px">${[['dark','Dark'],['light','Light'],['system','System']].map(([k,l])=>`<button type="button" class="${themePref()===k?'on':''}" data-a="themeSet" data-k="${k}">${l}</button>`).join('')}</div></div>`;
 const WHATS_NEW_VER='2026-12-21.1';
-function whatsNewSheet(){sheet(`<h3>What's new</h3><p class="note">Trainvo version ${esc(APP_VER)} · Patch .3 hardens offline saving so ticks and settings can't be lost, and fixes privacy wording.</p><ul style="margin:8px 0;padding-inline-start:20px;display:grid;gap:8px">
+function whatsNewSheet(){sheet(`<h3>What's new</h3><p class="note">Trainvo version ${esc(APP_VER)} · Patch .4 fixes QR-join rough edges: trainer rename, share-link feedback, join-with-a-code always available, and no empty-roster flash while loading.</p><ul style="margin:8px 0;padding-inline-start:20px;display:grid;gap:8px">
 <li><b>Progress:</b> personal-record timeline, adherence at a glance, and compare any two progress photos.</li>
 <li><b>Planning:</b> time and length when you plan, repeat weekly, copy a week forward, template search and previews.</li>
 <li><b>Forms and messages:</b> preview and customize intake/check-in questions, check-in day, and message templates.</li>
@@ -484,10 +492,10 @@ async function loadTrainer(){const since=dkey(Date.now()-90*864e5);const [a,b,t,
 async function trainerStart(user){S.uid=user.id;S.me=(user.user_metadata&&user.user_metadata.name)||'';
   try{const st=await sb.rpc('trainer_status');if(!st.error&&st.data){ls.set('trainvo.tstat.'+user.id,st.data);if(!st.data.active){sb.from('trainers').upsert({id:user.id,name:S.me}).then(()=>{});mode='pending';S.view='home';render();return}S.admin=!!st.data.admin}}
   catch(e){const c=ls.get('trainvo.tstat.'+user.id);if(c){if(!c.active){mode='pending';render();return}S.admin=!!c.admin}}
-  mode='db';obLoad();S.tset=ls.get('trainvo.tset.'+user.id)||null;loadTset();S.view=S.view==='workout'?'workout':'home';render();
-  try{await loadTrainer();if(S.me)sb.from('trainers').upsert({id:user.id,name:S.me}).then(()=>{})}
+  mode='db';obLoad();S.tset=ls.get('trainvo.tset.'+user.id)||null;if(S.tset&&S.tset.name)S.me=S.tset.name;S.rosterLoading=true;S.view=S.view==='workout'?'workout':'home';render();
+  try{await loadTset();await loadTrainer();if(S.me)sb.from('trainers').upsert({id:user.id,name:S.me}).then(()=>{})}
   catch(e){console.warn(e);const sn=ls.get(snapKey());if(sn){S.clients=sn.clients;S.sessions=sn.sessions;S.access=sn.access;S.templates=sn.templates||{};S.measures=sn.measures||{};S.nutriAll=sn.nutriAll||{};S.entries=sn.entries||{};applyOB();offline=true;toast("Offline. Showing what's saved on this phone")}else toast("Couldn't load your clients. Check your connection")}
-  const a=activeSession();if(a&&!S.live)S.live=a;render();flush()}
+  S.rosterLoading=false;const a=activeSession();if(a&&!S.live)S.live=a;render();flush();if(S.joinNotice){S.joinNotice=false;setTimeout(()=>toast("That join link is for clients. You're signed in as a trainer, so it wasn't used. Sign out first to join as a client"),400)}}
 function setClient(c,list,ms,nu,en){S.entries={};(en||[]).forEach(e=>{S.entries[e.id]={...e,cid:c.id}});S.nutri={};(nu||[]).forEach(n=>{S.nutri[n.day]=n});S.measures={};(ms||[]).forEach(m=>{S.measures[m.id]={...m,cid:c.id}});c.programs=(c.programs||[]).map(p=>({...p,days:p.days.map(d=>fixDay(cl(d)))}));
   const X={};(list||[]).forEach(x=>{X[x.id]={...x,cid:c.id}});S.clients={[c.id]:c};S.sessions=X;S.cid=c.id;applyOB();
   if(S.live&&S.live.status==='active')S.sessions[S.live.id]=S.live}
@@ -499,7 +507,11 @@ async function clientLoad(tok){mode='client';obLoad();
 async function refresh(){if(S.demo)return;if(document.hidden||unsaved()||['workout','editor','import'].includes(S.view)||document.querySelector('.sheet'))return;
   try{if(mode==='db'){await loadTrainer();if(S.view==='home'||S.view==='client')render()}else if(mode==='client'){const t=ctoken();if(t&&await clientLoad(t)&&S.view==='chome')render()}}catch(e){console.warn(e)}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){flush();refresh()}});setInterval(refresh,45000);
-async function boot(){try{const qj=new URLSearchParams(location.search).get('join');let jc=qj;try{if(qj){sessionStorage.setItem('trainvo.join',qj);window.history.replaceState(null,'',location.pathname)}else jc=sessionStorage.getItem('trainvo.join')}catch(e){}if(jc&&/^[A-Za-z0-9]{4,12}$/.test(jc)&&!ctoken()){S.join={code:jc.toUpperCase(),first:'',last:''};if(sb)sb.rpc('join_info',{p_code:jc}).then(r=>{if(r.data&&r.data.name){S.join.name=r.data.name}else S.join.bad=true;render()})}}catch(e){}if(!ctoken()&&demoRestore())return;render();
+async function boot(){try{const qj=new URLSearchParams(location.search).get('join');let jc=qj;try{if(qj){window.history.replaceState(null,'',location.pathname)}else jc=sessionStorage.getItem('trainvo.join')}catch(e){}
+  if(jc&&/^[A-Za-z0-9]{4,12}$/.test(jc)&&!ctoken()){
+    let trainerIn=false;try{if(sb){const{data}=await sb.auth.getSession();trainerIn=!!(data&&data.session)}}catch(e){}
+    if(trainerIn){try{sessionStorage.removeItem('trainvo.join')}catch(e){}S.joinNotice=true}
+    else{try{sessionStorage.setItem('trainvo.join',jc)}catch(e){}S.join={code:jc.toUpperCase(),first:'',last:''};if(sb)sb.rpc('join_info',{p_code:jc}).then(r=>{if(r.data&&r.data.name){S.join.name=r.data.name}else S.join.bad=true;render()})}}}catch(e){}if(!ctoken()&&demoRestore())return;render();
   if(!sb){mode='out';S.err='Trainvo could not reach its server. Check your connection and reload.';render();return}
   sb.auth.onAuthStateChange((ev,session)=>{
     if(ev==='PASSWORD_RECOVERY'){S.recover=true;setTimeout(()=>A.newPw(),50)}
@@ -851,7 +863,7 @@ function qrSheet(){const T=S.tset||{};const code=T.code;
   sheet(`<h3>Your QR code</h3><div class="qrbox">${qrSvg(joinUrl(code))}</div><p style="text-align:center;margin:6px 0 0"><b>Code: ${esc(code)}</b></p><p class="note" style="text-align:center">Clients scan this with their phone camera, then type their name. They show up in your clients with a "Joined with QR" note.</p>
   <div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn" data-a="qrShare">Share link</button><button class="btn" data-a="qrSave">Save image</button></div>
   <div class="row" style="justify-content:center;margin-top:8px"><button class="link" data-a="qrReset">Get a new code</button><button class="link danger" data-a="qrOff">Turn off</button></div><div class="row end" style="margin-top:8px"><button class="btn pri" data-a="mClose">Done</button></div>`,true)}
-async function loadTset(){if(!sb||!S.uid)return;try{const r=await sb.from('trainers').select('join_code,cal_token,settings').eq('id',S.uid).maybeSingle();if(r.data){S.tset={code:r.data.join_code,cal:r.data.cal_token,settings:r.data.settings||{}};if(OB.tset)S.tset.settings=OB.tset.data;ls.set('trainvo.tset.'+S.uid,S.tset)}}catch(e){}}
+async function loadTset(){if(!sb||!S.uid)return;try{const r=await sb.from('trainers').select('name,join_code,cal_token,settings').eq('id',S.uid).maybeSingle();if(r.data){if(r.data.name)S.me=r.data.name;S.tset={name:r.data.name||S.me,code:r.data.join_code,cal:r.data.cal_token,settings:r.data.settings||{}};if(OB.tset)S.tset.settings=OB.tset.data;ls.set('trainvo.tset.'+S.uid,S.tset)}}catch(e){}}
 function authV(){const a=S.auth||(S.auth={tab:'client',signup:false,email:'',pw:'',name:'',first:'',last:'',trainer:'',amb:false,code:'',pin:'',needPin:false});
   const tabs=`<div class="seg" style="margin:0 0 14px"><button type="button" class="${a.tab==='client'?'on':''}" data-a="authTab" data-k="client">I'm a client</button><button type="button" class="${a.tab==='trainer'?'on':''}" data-a="authTab" data-k="trainer">I'm a trainer</button></div>`;
   const body=a.tab==='client'?`<form data-s="clientLogin"><p class="note">Type your name the way your trainer has it.</p>
@@ -859,7 +871,8 @@ function authV(){const a=S.auth||(S.auth={tab:'client',signup:false,email:'',pw:
     <label for="al">Last name</label><input id="al" data-f="au" data-k="last" value="${esc(a.last)}" autocomplete="family-name" required>
     ${a.amb?`<label for="at">Your trainer's first name</label><input id="at" data-f="au" data-k="trainer" value="${esc(a.trainer)}" required><p class="note">More than one client has that name, so we need your trainer too.</p>`:''}
     ${a.needPin?`<label for="apin">Your 4-digit PIN</label><input id="apin" class="pin" type="password" inputmode="numeric" pattern="\\d{4}" maxlength="4" autocomplete="off" data-f="au" data-k="pin" value="" required><p class="note">Forgot it? Ask your trainer to reset your PIN.</p>`:''}
-    <button class="btn pri big" style="margin-top:18px">Open my workouts</button></form>`
+    <button class="btn pri big" style="margin-top:18px">Open my workouts</button></form>
+    <div style="text-align:center;margin-top:14px">${a.joinCode?`<form data-s="joinCodeGo"><label for="ajc">Code from your trainer</label><input id="ajc" data-f="au" data-k="jcode" value="${esc(a.jcode||'')}" autocomplete="off" autocapitalize="characters" placeholder="e.g. ABC123" required><button class="btn pri big" style="margin-top:12px">Join with this code</button></form>`:'<button type="button" class="link" data-a="joinCodeOpen">Join with a code from your trainer</button>'}</div>`
    :`<form data-s="trainerAuth">${a.signup?`<label for="ac">Invite code</label><input id="ac" data-f="au" data-k="code" value="${esc(a.code)}" autocomplete="off" autocapitalize="characters" placeholder="From the trainer who invited you" required>
     <label for="an">Your name</label><input id="an" data-f="au" data-k="name" value="${esc(a.name)}" autocomplete="name" required><p class="note">Clients may see this if two of them share a name.</p>`:''}
     <label for="ae">Email</label><input id="ae" type="email" data-f="au" data-k="email" value="${esc(a.email)}" autocomplete="email" required>
@@ -882,7 +895,7 @@ function home(){
   if(mode==='loading')return`<main class="wrap" style="padding-top:48px"><h1 style="font-size:44px">Trainvo</h1><p class="note">Loading…</p></main>`;
   const n=sorted().length;
   const note=S.demo&&(S.htab||'clients')==='clients'?`<div class="welcome"><p><b>Demo tour</b>Sample clients with different goals, programs and food logs. Try Maria's knee-friendly plan, Jordan's pending check-in, or see exactly what a client sees.</p><div class="row" style="flex-wrap:wrap"><button class="btn sm" data-a="demoTour" data-k="maria">Maria · knee rehab</button><button class="btn sm" data-a="demoTour" data-k="jordan">Jordan · check-in due</button><button class="btn sm pri" data-a="demoTour" data-k="preview">See what Chris sees</button><button class="btn sm" data-a="qrOpen">QR preview</button></div></div>`:'';
-  const body=mode==='loading'?`<p class="note">Loading your clients…</p>`:!n?`<div class="empty"><h2>Add your first client</h2><p>Create a profile, paste in their program, and start logging sessions.</p><div class="row" style="justify-content:center;margin-top:16px"><button class="btn pri" data-a="newClient">+ New client</button><button class="btn" data-a="sample">Load a sample client</button></div><p class="note" style="text-align:center;margin-top:14px">Clients can also add themselves: <button type="button" class="link" data-a="qrOpen">share your QR code</button></p><div class="row" style="justify-content:center;margin-top:8px"></div></div>`
+  const body=(mode==='loading'||S.rosterLoading)?`<p class="note" role="status">Loading your clients…</p>`:!n?`<div class="empty"><h2>Add your first client</h2><p>Create a profile, paste in their program, and start logging sessions.</p><div class="row" style="justify-content:center;margin-top:16px"><button class="btn pri" data-a="newClient">+ New client</button><button class="btn" data-a="sample">Load a sample client</button></div><p class="note" style="text-align:center;margin-top:14px">Clients can also add themselves: <button type="button" class="link" data-a="qrOpen">share your QR code</button></p><div class="row" style="justify-content:center;margin-top:8px"></div></div>`
     :`${attention()}<div class="searchrow"><input type="search" placeholder="Search clients" value="${esc(S.q)}" data-f="q" aria-label="Search clients"><button type="button" class="btn sm" data-a="qClear" data-k="q" aria-label="Clear client search">✕</button></div><div id="clist">${clientCards()}</div>${S.dl?'<div class="row" style="margin-top:16px"><button class="btn" data-a="xlAll">Export all clients to Excel</button></div>':''}`;
   const who=mode==='db'?`<span class="sync mute" style="font-size:13px"></span><button class="acct" data-a="acct" aria-label="Account"><span class="av sm">${esc(initials(S.me||'Me'))}</span></button>`:'';
   const ht=S.htab||'clients';const htabs=`<nav class="tabs" style="margin-bottom:8px"><button class="${ht==='clients'?'on':''}" data-a="htab" data-k="clients">Clients</button><button class="${ht==='week'?'on':''}" data-a="htab" data-k="week">This week</button><button class="${ht==='tpl'?'on':''}" data-a="htab" data-k="tpl">Templates</button><button class="${ht==='me'?'on':''}" data-a="htab" data-k="me">Me</button></nav>`;
@@ -2088,7 +2101,7 @@ const A={
   editClient:()=>{const c=cur();S.form={id:c.id,name:c.name,goal:c.goal||'',notes:c.notes||'',units:c.units==='kg'?'kg':'lb',nutriOn:!nutriOff(c)};clientSheet()},
   cfSet:b=>{const k=b.dataset.k;S.form[k]=k==='nutriOn'?!!b.dataset.v:b.dataset.v;clientSheet()},
   saveForm:()=>{const f=S.form;if(!f.name.trim()){toast('Add a name first');return}
-    const c=f.id?cl(S.clients[f.id]):{id:uid(),created:Date.now(),programs:[]};c.name=f.name.trim();c.goal=f.goal.trim();c.notes=f.notes.trim();c.units=f.units==='kg'?'kg':'lb';if(f.nutriOn===false||c.nutri)c.nutri={...(c.nutri||{}),off:f.nutriOn===false};saveClient(c);closeSheet();
+    const c=f.id?cl(S.clients[f.id]):{id:uid(),created:Date.now(),programs:[]};c.name=niceName(f.name);c.goal=f.goal.trim();c.notes=f.notes.trim();c.units=f.units==='kg'?'kg':'lb';if(f.nutriOn===false||c.nutri)c.nutri={...(c.nutri||{}),off:f.nutriOn===false};saveClient(c);closeSheet();
     if(f.id)render();else go('client',{cid:c.id,tab:'program'})},
   delClient:async()=>{const c=cur();if(!await ask(`Delete ${c.name} and all their sessions?`,'Delete','d'))return;
     Object.values(S.sessions).filter(s=>s.cid===c.id).forEach(s=>delSession(s.id));if(S.live&&S.live.cid===c.id)S.live=null;delClient(c.id);go('home');toast('Client deleted')},
@@ -2238,10 +2251,10 @@ const A={
   trainerAuth:async()=>{const a=S.auth;S.err='';const email=a.email.trim(),pw=a.pw;
     if(a.signup&&!a.name.trim()){toast('Add your name');return}
     if(a.signup&&!(a.code||'').trim()){toast('Add your invite code');return}
-    const r=a.signup?await sb.auth.signUp({email,password:pw,options:{data:{name:a.name.trim()}}}):await sb.auth.signInWithPassword({email,password:pw});
+    const r=a.signup?await sb.auth.signUp({email,password:pw,options:{data:{name:niceName(a.name)}}}):await sb.auth.signInWithPassword({email,password:pw});
     if(r.error){S.err=/invalid login/i.test(r.error.message)?'Wrong email or password.':/already registered/i.test(r.error.message)?'That email already has an account. Sign in instead.':r.error.message;render();return}
     if(!r.data.session){S.err='Check your email to confirm your account, then sign in.';a.signup=false;render();return}
-    if(a.signup){const rr=await sb.rpc('redeem_invite',{p_code:a.code||'',p_name:a.name.trim()});if(rr.error||rr.data.error)S.err=rr.data&&rr.data.error==='bad_code'?"Your account is made, but that invite code didn't work. Enter it again below.":''}
+    if(a.signup){const rr=await sb.rpc('redeem_invite',{p_code:a.code||'',p_name:niceName(a.name)});if(rr.error||rr.data.error)S.err=rr.data&&rr.data.error==='bad_code'?"Your account is made, but that invite code didn't work. Enter it again below.":''}
     a.pw='';trainerStart(r.data.session.user)},
   clientLogin:async()=>{const a=S.auth;S.err='';
     const r=await sb.rpc('client_login',{p_first:a.first,p_last:a.last,p_trainer:a.amb&&a.trainer.trim()?a.trainer.trim():null,p_pin:a.needPin?(a.pin||''):null});
@@ -2250,7 +2263,7 @@ const A={
     if(d.need_pin){a.needPin=true;S.err='';render();setTimeout(()=>{const i=document.getElementById('apin');i&&i.focus()},50);return}
     if(d.error==='bad_pin'){a.pin='';S.err=`Wrong PIN. ${d.left} ${d.left===1?'try':'tries'} left before it locks for 15 minutes.`;render();return}
     if(d.error==='locked'){a.pin='';S.err=`Too many wrong PINs. Try again in ${d.minutes||15} minutes, or ask your trainer to reset your PIN.`;render();return}
-    if(d.error){S.err=a.amb?"Couldn't find you with that trainer name. Check the spelling.":"Couldn't find that name. Type it exactly how your trainer has it, or ask them to add you.";render();return}
+    if(d.error){S.err=a.amb?"Couldn't find you with that trainer name. Check the spelling.":"Couldn't find that name. Type it exactly how your trainer has it. New here? If your trainer gave you a code, tap \u201cJoin with a code from your trainer\u201d below.";render();return}
     try{localStorage.setItem(TKEY,d.token)}catch(e){}
     if(await clientLoad(d.token)){S.needPinSetup=!!d.setup;go('chome');if(!d.setup)toast('Welcome!')}},
   pinSave:async()=>{const p=S.pinset||{};S.err='';if(!/^\d{4}$/.test(p.p1||'')){S.err='Use exactly 4 numbers.';render();return}if(p.p1!==p.p2){S.err="Those don't match. Try again.";S.pinset={p1:'',p2:''};render();return}
@@ -2332,7 +2345,7 @@ const A={
     if(!FOODS2){try{await loadFoods2()}catch(e){}}const P=vParse(txt);if(P.meal)S.nf.meal=P.meal;
     V.rows=P.items.map(it=>{const cands=vMatch(it);const r={q:it.q,cands,ci:0,amt:it.qty,unit:'g'};if(cands[0]){const u=vUnitFor(cands[0],it.unit,it.qty);r.unit=u.unit;r.amt=u.amt;r.spoken=it.unit}return r});voiceSheet()},
   vlDel:b=>{S.vl.rows.splice(+b.dataset.i,1);voiceSheet()},
-  vlRedo:()=>{S.vl={text:'',rows:null,on:false};voiceSheet()},
+  vlRedo:()=>{if(S.vl&&S.vl.on)vListen();S.vl={text:'',rows:null,on:false};voiceSheet();const t=document.getElementById('vltext');if(t){t.value='';t.focus()}},
   vlAdd:()=>{const V=S.vl;const day=S.nday||today();const d=cl((S.nutri||{})[day]||{day,items:[],water:0});d.items=d.items||[];let n=0;
     V.rows.forEach(r=>{const fd=r.cands[r.ci];const v=vCalc(r);if(!fd||!v||!v.g)return;d.items.push({id:uid(),name:`${fd.n}, ${unitLabel(r.amt,r.unit)}`,meal:S.nf.meal,cal:r1(v.cal),p:r1(v.p),c:r1(v.c),f:r1(v.f),...(Object.keys(v.m).length?{m:v.m}:{}),q:{food:fd.n,amt:String(r.amt),unit:r.unit,src:fd.src||'list',voice:1},at:Date.now()});n++});
     if(!n){toast('Nothing to add');return}saveNutri(d);closeSheet();render();toast(`Added ${n} ${n===1?'food':'foods'}`)},
@@ -2342,14 +2355,22 @@ const A={
   qrOn:async()=>{const r=await sb.rpc('set_join_code',{p_on:true,p_reset:false});if(r.error||!r.data||r.data.error){toast("Couldn't turn it on. Check your connection");return}S.tset={...(S.tset||{}),code:r.data.code};ls.set('trainvo.tset.'+S.uid,S.tset);qrSheet()},
   qrReset:async()=>{if(!await ask('Get a new code? The old QR code stops working right away, so reprint or resend it.','New code'))return;const r=await sb.rpc('set_join_code',{p_on:true,p_reset:true});if(r.data&&r.data.code){S.tset={...(S.tset||{}),code:r.data.code};ls.set('trainvo.tset.'+S.uid,S.tset)}qrSheet();toast('New code ready')},
   qrOff:async()=>{if(!await ask('Turn off your QR code? Scanning it will stop working. Clients who already joined stay.','Turn off'))return;await sb.rpc('set_join_code',{p_on:false});S.tset={...(S.tset||{}),code:null};ls.set('trainvo.tset.'+S.uid,S.tset);closeSheet();toast('QR code off')},
-  qrShare:async()=>{const u=joinUrl(S.tset.code);const txt=`Join me on Trainvo so we can track your training together: ${u}`;try{if(NATIVE){await NP('Share').share({title:'Join me on Trainvo',text:txt,url:u});return}if(navigator.share){await navigator.share({title:'Join me on Trainvo',text:txt,url:u});return}}catch(e){if(e&&e.name==='AbortError')return}copyText(txt,null,'Invite copied. Paste it in a text')},
+  qrShare:async()=>{const u=joinUrl(S.tset.code);const txt=`Join me on Trainvo so we can track your training together: ${u}`;
+    const touch=window.matchMedia&&matchMedia('(pointer:coarse)').matches;
+    try{if(NATIVE){await NP('Share').share({title:'Join me on Trainvo',text:txt,url:u});return}
+      if(touch&&navigator.share){await navigator.share({title:'Join me on Trainvo',text:txt,url:u});return}}catch(e){if(e&&e.name==='AbortError')return}
+    copyText(u,null,'Link copied. Paste it in a text')},
   qrSave:async()=>{const svg=document.querySelector('.qrbox svg');if(!svg)return;const W=1200,H=1500;const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);
     const img=new Image();img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));await new Promise(r=>{img.onload=r;img.onerror=r});g.drawImage(img,150,260,900,900);
     try{await document.fonts.load('700 80px "Barlow Condensed"')}catch(e){}g.fillStyle='#111';g.textAlign='center';g.font='700 96px "Barlow Condensed",Inter,sans-serif';g.fillText('Train with '+(S.me||'me').split(' ')[0],W/2,170);g.font='500 40px Inter,sans-serif';g.fillStyle='#444';g.fillText('Scan with your phone camera, then type your name',W/2,1240);g.font='600 36px Inter,sans-serif';g.fillText('Trainvo · code '+S.tset.code,W/2,1320);
     const blob=await new Promise(r=>cv.toBlob(r,'image/png'));if(blob)saveFile('Trainvo QR code.png',blob)},
+  joinCodeOpen:()=>{S.auth.joinCode=true;S.err='';render();setTimeout(()=>{const i=document.getElementById('ajc');i&&i.focus()},50)},
+  joinCodeGo:()=>{const code=((S.auth||{}).jcode||'').trim().toUpperCase();if(!/^[A-Z0-9]{4,12}$/.test(code)){S.err='That code looks too short. Check it and try again.';render();return}
+    S.err='';S.join={code,first:'',last:''};render();
+    if(sb)sb.rpc('join_info',{p_code:code}).then(r=>{if(!S.join||S.join.code!==code)return;if(r.data&&r.data.name)S.join.name=r.data.name;else S.join.bad=true;render()})},
   joinCancel:()=>{S.join=null;S.err='';try{sessionStorage.removeItem('trainvo.join')}catch(e){}render()},
   joinGo:async()=>{const J=S.join;S.err='';if(!(J.first||'').trim()||!(J.last||'').trim()){S.err='Type your first and last name.';render();return}
-    const r=await sb.rpc('client_join',{p_code:J.code,p_first:J.first,p_last:J.last});if(r.error){S.err="Couldn't connect. Try again.";render();return}const d=r.data||{};
+    J.first=niceName(J.first);J.last=niceName(J.last);const r=await sb.rpc('client_join',{p_code:J.code,p_first:J.first,p_last:J.last});if(r.error){S.err="Couldn't connect. Try again.";render();return}const d=r.data||{};
     if(d.error==='exists'){S.err=`You're already one of ${J.name?J.name.split(' ')[0]+"'s":'their'} clients. Tap "I already have an account" and sign in with your name.`;render();return}
     if(d.error==='bad_code'){J.bad=true;render();return}if(d.error==='too_many'){S.err='Lots of people joined today. Ask your trainer to add you.';render();return}if(d.error){S.err='Use letters only for your name.';render();return}
     try{localStorage.setItem(TKEY,d.token)}catch(e){}try{sessionStorage.removeItem('trainvo.join')}catch(e){}S.join=null;if(await clientLoad(d.token)){S.needPinSetup=true;go('chome')}},
@@ -2422,10 +2443,16 @@ const A={
   tAccess:()=>{const c=cur();S.access=S.access||{};const on=S.access[c.id]===false;S.access[c.id]=on;enqueue('a'+c.id,{t:'acc',id:c.id,on});closeSheet();toast(on?'Access on':`${c.name} can't sign in now`)},
   acct:()=>{const H=t=>`<p class="mgrp">${t}</p>`;sheet(`<h3>${S.me?esc(S.me):'Your account'}</h3><p class="note">Your clients and sessions are private to you. Other trainers using Trainvo only see their own.</p>
   ${H('Clients')}<div class="pick"><button type="button" data-a="qrOpen">My QR code<small>${S.tset&&S.tset.code?"On · clients scan it to join you":"Let clients add themselves by scanning"}</small></button>${S.admin?'<button type="button" data-a="invites">Invite a trainer<small>Make an invite code and see who joined</small></button>':''}</div>
-  ${H('Settings')}<div class="pick">${themeRow()}<button type="button" data-a="optOpen">Extras<small>Calendar feed and monthly reports${(tset().cal||tset().reports)?' · '+[tset().cal?'calendar on':'',tset().reports?'reports on':''].filter(Boolean).join(', '):' · both off'}</small></button>${nativeRows()}${NATIVE?'':'<button type="button" data-a="installHelp">Add Trainvo to your home screen</button>'}</div>
+  ${H('Settings')}<div class="pick"><button type="button" data-a="renameMe">Your name<small>${S.me?esc(S.me)+' · ':' '}shown to clients who join you</small></button>${themeRow()}<button type="button" data-a="optOpen">Extras<small>Calendar feed and monthly reports${(tset().cal||tset().reports)?' · '+[tset().cal?'calendar on':'',tset().reports?'reports on':''].filter(Boolean).join(', '):' · both off'}</small></button>${nativeRows()}${NATIVE?'':'<button type="button" data-a="installHelp">Add Trainvo to your home screen</button>'}</div>
   ${H('Help')}<div class="pick"><button type="button" data-a="whatsNew">What's new<small>Version ${esc(APP_VER)}</small></button><button type="button" data-a="keysHelp">Keyboard shortcuts<small>Press ? anywhere</small></button><button type="button" data-a="guide" data-k="trainer">How to use Trainvo<small>Quick guide for you and your clients</small></button><a class="pickl" href="${WEB}support.html" target="_blank" rel="noopener">Help &amp; support<small>Common questions and how to reach us</small></a><button type="button" data-a="privacy">Privacy &amp; terms</button></div>
   ${S.demo?`${H('Demo')}<div class="pick"><button type="button" data-a="demoJoin">Create a real account</button><button type="button" data-a="demoExit">Exit the demo</button></div>`:`${H('Account')}<div class="pick"><button type="button" data-a="newPw">Change password</button><button type="button" data-a="backup">Download a copy<small>Optional. Everything already saves online on its own. This gives you a spreadsheet copy</small></button><button type="button" data-a="restore">Restore from a copy</button><button type="button" data-a="tOut">Sign out${unsaved()?' <small>'+unsaved()+' changes not saved yet</small>':''}</button><button type="button" class="danger" data-a="delAcct">Delete my account<small>Removes you and all your clients\' data</small></button></div>`}
   <div class="row end" style="margin-top:14px"><button class="btn pri" data-a="mClose">Done</button></div>`)},
+  renameMe:async()=>{if(S.demo){toast('Demo name is fixed here. In your real account this renames you everywhere clients see you');return}
+    const v=await askText('Your name',S.me||'');const name=niceName(v||'');if(!name)return;
+    try{const r=await sb.auth.updateUser({data:{name}});if(r.error)throw r.error;
+      const u=await sb.from('trainers').upsert({id:S.uid,name});if(u.error)throw u.error;
+      S.me=name;closeSheet();render();toast('Name updated to '+name)}
+    catch(e){console.warn(e);toast("Couldn't save your name. Check your connection")}},
   forgot:()=>{S.mText=S.auth.email||'';sheet(`<form data-s="forgotGo"><h3>Reset password</h3><p class="note">We'll email you a link to set a new password.</p><input type="email" data-f="mtext" value="${esc(S.mText)}" placeholder="Email" required><div class="row end" style="margin-top:12px"><button type="button" class="btn" data-a="mClose">Cancel</button><button class="btn pri">Send link</button></div></form>`)},
   forgotGo:async()=>{const r=await sb.auth.resetPasswordForEmail(S.mText.trim(),{redirectTo:SITE});closeSheet();toast(r.error?"Couldn't send it. Try again in a minute":'Check your email for the reset link')},
   newPw:()=>{S.mText='';sheet(`<form data-s="newPwGo"><h3>${S.recover?'Set a new password':'Change password'}</h3><input type="password" data-f="mtext" minlength="6" placeholder="New password (6+ characters)" autocomplete="new-password" required><div class="row end" style="margin-top:12px"><button type="button" class="btn" data-a="mClose">Cancel</button><button class="btn pri">Save</button></div></form>`)},
