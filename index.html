@@ -470,7 +470,7 @@ async function clientLoad(tok){mode='client';obLoad();
 async function refresh(){if(S.demo)return;if(document.hidden||unsaved()||['workout','editor','import'].includes(S.view)||document.querySelector('.sheet'))return;
   try{if(mode==='db'){await loadTrainer();if(S.view==='home'||S.view==='client')render()}else if(mode==='client'){const t=ctoken();if(t&&await clientLoad(t)&&S.view==='chome')render()}}catch(e){console.warn(e)}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){flush();refresh()}});setInterval(refresh,45000);
-async function boot(){try{const qj=new URLSearchParams(location.search).get('join');let jc=qj;try{if(qj){sessionStorage.setItem('trainvo.join',qj);window.history.replaceState(null,'',location.pathname)}else jc=sessionStorage.getItem('trainvo.join')}catch(e){}if(jc&&/^[A-Za-z0-9]{4,12}$/.test(jc)&&!ctoken()){S.join={code:jc.toUpperCase(),first:'',last:''};if(sb)sb.rpc('join_info',{p_code:jc}).then(r=>{if(r.data&&r.data.name){S.join.name=r.data.name}else S.join.bad=true;render()})}}catch(e){}render();
+async function boot(){try{const qj=new URLSearchParams(location.search).get('join');let jc=qj;try{if(qj){sessionStorage.setItem('trainvo.join',qj);window.history.replaceState(null,'',location.pathname)}else jc=sessionStorage.getItem('trainvo.join')}catch(e){}if(jc&&/^[A-Za-z0-9]{4,12}$/.test(jc)&&!ctoken()){S.join={code:jc.toUpperCase(),first:'',last:''};if(sb)sb.rpc('join_info',{p_code:jc}).then(r=>{if(r.data&&r.data.name){S.join.name=r.data.name}else S.join.bad=true;render()})}}catch(e){}if(!ctoken()&&demoRestore())return;render();
   if(!sb){mode='out';S.err='Trainvo could not reach its server. Check your connection and reload.';render();return}
   sb.auth.onAuthStateChange((ev,session)=>{
     if(ev==='PASSWORD_RECOVERY'){S.recover=true;setTimeout(()=>A.newPw(),50)}
@@ -691,7 +691,7 @@ function nutriClient(c){const T=tgt(c),day=S.nday||today(),tk=today();const d=(S
     return`<section class="meal"><div class="row" style="justify-content:space-between"><h4>${m}</h4><span class="mute" style="font-size:13px">${T.showCal?r0(mt.cal)+' cal · ':''}${r0(mt.p)}g protein · <button class="link" data-a="nSaveMeal" data-k="${m}">Save meal</button></span></div>
     ${its.map(x=>`<div class="fitem"><span><b>${esc(x.name)}</b><small>${[T.showCal&&x.cal?r0(num(x.cal))+' cal':'',x.p?'P '+r0(num(x.p))+'g':'',x.c?'C '+r0(num(x.c))+'g':'',x.f?'F '+r0(num(x.f))+'g':''].filter(Boolean).join(' · ')}</small></span><button class="x" data-a="nDel" data-id="${esc(x.id)}" aria-label="Remove ${esc(x.name)}">✕</button></div>`).join('')}</section>`}).join('')||`<p class="note">Nothing logged ${day===tk?'yet today':'this day'}.</p>`}
   <p class="note" style="margin-top:14px">Last 7 days: logged ${logged} of 7${avg('p')?` · avg per logged day ${T.showCal?avg('cal').toLocaleString()+' cal · ':''}${avg('p')}g protein`:''}. ${c.self?'':(tn==='your trainer'?'Your trainer':tn)+' can see what you log here.'}</p>`}
-const wUnit=c=>(c&&c.units==='kg')?'kg':'lb';
+const wUnit=c=>{if(mode==='client'&&c&&c.id===S.cid){const u=ls.get('trainvo.units.'+c.id);if(u==='kg'||u==='lb')return u}return(c&&c.units==='kg')?'kg':'lb'};
 // Suggests a calorie target from logged intake and the weight trend (trainer only).
 function calEstimate(c,N){const now=Date.now();const W=Object.values(S.measures||{}).filter(m=>m.cid===c.id&&num(m.weight)>0&&m.date>=now-42*864e5).sort((a,b)=>a.date-b.date);
   if(W.length<2)return{need:true};const span=(W[W.length-1].date-W[0].date)/864e5;if(span<13)return{need:true};
@@ -889,7 +889,7 @@ function dayCard(c,p,d){const l=doneSessions(c.id).find(s=>s.did===d.id);
 
 function histCard(s,del){const k=counts(s);return`<details class="hist"${S.open===s.id?' open':''}><summary><b>${esc(fDate(s.start))}${s.by==='client'?' <span class="tag">Solo</span>':''}${s.msg&&mode==='db'&&!s.msgRead?' <span class="newb">New message</span>':''}<br><small>${esc(s.dayName)}</small></b><small>${fDur((s.end||s.start)-s.start)} · ${k.d}/${k.t} sets</small></summary>
   <div class="hb">${s.exercises.map(e=>{const ds=e.sets.filter(x=>x.done);return`<div class="hx"><b>${esc(e.name)}</b>${ds.length?`<div class="chips">${ds.map(x=>`<span class="chip">${esc(setText(x,e.type))}</span>`).join('')}</div>`:'<div class="note">Skipped</div>'}</div>`}).join('')}
-  ${s.msg?`<div class="msg"><b>Message${s.by==='client'?'':' '}</b>${esc(s.msg)}</div>`:''}${s.notes?`<p class="note">${esc(s.notes)}</p>`:''}${del?`<div class="row end"><button class="link danger" data-a="delSess" data-id="${esc(s.id)}">Delete session</button></div>`:''}</div></details>`}
+  ${s.msg?`<div class="msg"><b>Message${s.by==='client'?'':' '}</b>${esc(s.msg)}</div>`:''}${s.notes?`<p class="note">${esc(s.notes)}</p>`:''}${del?`<div class="row end"><button class="btn sm" data-a="editSess" data-id="${esc(s.id)}">Edit session</button><button class="link danger" data-a="delSess" data-id="${esc(s.id)}">Delete session</button></div>`:''}</div></details>`}
 function history(c){const ss=doneSessions(c.id);
   const top='';
   if(!ss.length)return top+`<div class="empty"><h2>No sessions yet</h2><p>Finished workouts show up here with every set logged.</p></div>`;
@@ -998,7 +998,23 @@ function wEx(s,e,i){const tm=e.type==='time';const L=lastFor(s.cid,e.name,s.id);
 
 // No pinch or double-tap zoom (iOS ignores user-scalable=no in Safari, so block its gesture events too)
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
-function render(){setTimeout(setSync,0);const f={home,client,editor,import:importV,workout,chome}[S.view]||home;document.body.dataset.view=S.view||'home';app.innerHTML=(S.demo?demoBar():'')+f();tick();setTimeout(mountFigs,0);tabHints();if(NATIVE&&(mode==='client'||mode==='db'))Nat.planSoon()}
+let navKey='',navPop=false;
+function navState(){return{view:S.view,cid:S.cid||null,tab:S.tab||null,htab:S.htab||null,ctab:S.ctab||null}}
+function navPush(){try{const st=navState(),k=JSON.stringify(st);if(k===navKey)return;const first=!navKey;navKey=k;if(navPop||first)window.history.replaceState(st,'');else window.history.pushState(st,'')}catch(e){}}
+addEventListener('popstate',e=>{const st=e.state;navPop=true;closeSheet();
+  if(st&&st.view){S.view=st.view;S.cid=st.cid;if(st.tab)S.tab=st.tab;if(st.htab)S.htab=st.htab;if(st.ctab)S.ctab=st.ctab}
+  else{S.view=mode==='client'?'chome':'home'}
+  if(S.view==='workout'&&!S.live)S.view=mode==='client'?'chome':'home';
+  if(S.view==='client'&&!S.clients[S.cid])S.view='home';
+  render();navPop=false;scrollTo(0,0)});
+function demoSave(){if(!S.demo)return;try{sessionStorage.setItem('trainvo.demo',JSON.stringify({clients:S.clients,sessions:S.sessions,measures:S.measures||{},nutriAll:S.nutriAll||{},entries:S.entries||{},templates:S.templates||{},access:S.access||{},tset:S.tset||{code:null},me:S.me,view:S.view,cid:S.cid,tab:S.tab,htab:S.htab,ctab:S.ctab,liveId:S.live?S.live.id:null,open:S.open||null}))}catch(e){}}
+function demoRestore(){try{const d=JSON.parse(sessionStorage.getItem('trainvo.demo')||'null');if(!d||!d.clients)return false;
+  mode='db';S.demo=true;S.uid='demo';S.me=d.me||'Alex Demo';S.admin=false;S.clients=d.clients;S.sessions=d.sessions||{};S.measures=d.measures||{};S.nutriAll=d.nutriAll||{};S.entries=d.entries||{};S.templates=d.templates||{};S.access=d.access||{};S.ctok={};S.tset=d.tset||{code:null};OB={};obKey='';
+  S.view=d.view||'home';S.cid=d.cid||null;S.tab=d.tab||'program';S.htab=d.htab;S.ctab=d.ctab;S.open=d.open||null;
+  S.live=d.liveId?S.sessions[d.liveId]||null:null;if(S.view==='workout'&&!S.live)S.view='home';if(S.view==='client'&&!S.clients[S.cid])S.view='home';
+  render();return true}catch(e){return false}}
+function demoClear(){try{sessionStorage.removeItem('trainvo.demo')}catch(e){}}
+function render(){navPush();demoSave();setTimeout(setSync,0);const f={home,client,editor,import:importV,workout,chome}[S.view]||home;document.body.dataset.view=S.view||'home';app.innerHTML=(S.demo?demoBar():'')+f();tick();setTimeout(mountFigs,0);tabHints();if(NATIVE&&(mode==='client'||mode==='db'))Nat.planSoon()}
 function tabHints(){document.querySelectorAll('.tabs').forEach(t=>{const upd=()=>{const m=t.scrollWidth>t.clientWidth+4;t.classList.toggle('tmore',m);t.classList.toggle('tend',!m||t.scrollLeft+t.clientWidth>=t.scrollWidth-4)};const on=t.querySelector('.on');if(on&&t.scrollWidth>t.clientWidth)t.scrollLeft=Math.max(0,on.offsetLeft-t.clientWidth/2+on.offsetWidth/2);upd();if(!t.dataset.h){t.dataset.h=1;t.addEventListener('scroll',upd,{passive:true})}})}
 addEventListener('resize',()=>tabHints());
 function go(v,extra){Object.assign(S,extra||{});S.view=v;render();scrollTo(0,0)}
@@ -1018,7 +1034,7 @@ const GUIDE={trainer:[['Get started in 2 minutes',`<ol><li>Tap <b>+ Client</b> a
 ['Saving, backups and offline',`<ul><li>The word at the top of the screen tells you whether everything is <b>Saved</b>. With no signal, Trainvo keeps logging on your phone and sends it when you're back online.</li><li>Your account menu (your initials, top right) has <b>Download a copy</b> if you ever want a spreadsheet of all your clients. You don't need it to keep your data safe, since everything saves online on its own.</li><li><b>Excel</b> on a profile exports that client's log, and <b>Export all clients to Excel</b> is at the bottom of your list.</li></ul>`],
 ['Use it like an app',`<p>On iPhone or iPad, open Trainvo in Safari, tap Share, then <b>Add to Home Screen</b>. On Android, tap the ⋮ menu, then <b>Add to Home screen</b>. On a computer, Chrome and Edge show an install icon in the address bar. The same account works on every device.</p>`],
 ['Restaurant and custom foods','<p>If a food isn\'t in search, tap <b>Create a food</b> in Add food and copy the numbers from the restaurant\'s website or the label. It\'s saved for next time. Foods you create as a trainer are shared with all your clients. Manage them from a client\'s Nutrition tab under <b>Foods you share</b>.</p>'],['Building templates','<p>On the <b>Templates</b> tab, tap <b>+ New template</b>, name it, and add exercises one by one, just like editing a client\'s day. Tap <b>+ Add day</b> for more days, or tap any day to change it. You can also <b>Type one</b>, with exercise suggestions as you type, or <b>Paste one</b> from your notes.</p>'],['Ready-made programs','<p>The <b>Templates</b> tab has 12 Trainvo programs under the <b>Trainvo programs</b> dropdown, from beginner full body to active aging and cardio. Tap <b>+ Add workout</b>, then <b>Use a template</b>, on a client\'s Program tab to give them one, then change anything you like. <b>Save a copy</b> puts one in your own templates to edit.</p>'],['Rest times and cardio','<p>Tap <b>Edit</b> on a workout day. Each exercise has <b>Rest between sets</b>, so pick a time and the timer uses it for that exercise, for you and for clients training on their own. Leave it on "Timer default" to use the rest timer at the top of the workout, which you can set to any time.</p><p>Cardio is in the exercise list under <b>Cardio</b>. For timed exercises you can type seconds, <b>20m</b> or <b>20:00</b>.</p>'],['Add clients with your QR code','<p>Tap your initials, then <b>My QR code</b>. Turn it on and show or print the code. A client scans it, types their name, sets a PIN and they are your client. New joins show in <b>Needs attention</b> so you can give them a program.</p>'],
-['Calendar sync and monthly reports','<p>Both are off until you turn them on under your initials, then <b>Extras</b>.</p><p><b>Calendar sync</b> puts your "With you" sessions in Apple, Google or Outlook calendar. Tap a planned session in a client\'s Week tab to give it a time.</p><p><b>Monthly reports</b> adds a report button to each client\'s Progress tab. Share it as an image or copy it as text. Clients see their own report too.</p>']],
+['Calendar feed and monthly reports','<p>Both are off until you turn them on under your initials, then <b>Extras</b>.</p><p><b>Calendar feed</b> puts your "With you" sessions in Apple, Google or Outlook calendar. Tap a planned session in a client\'s Week tab to give it a time.</p><p><b>Monthly reports</b> adds a report button to each client\'s Progress tab. Share it as an image or copy it as text. Clients see their own report too.</p>']],
 client:[
 ['Signing in',`<ol><li>Open Trainvo and tap <b>I'm a client</b>.</li><li>Type your first and last name the way your trainer has them.</li><li>The first time, pick a 4-digit PIN. After that, sign in with your name and PIN.</li></ol><p>Forgot your PIN? Ask your trainer to reset it.</p>`],
 ['Your week',`<p>The <b>Training</b> tab shows what's planned this week. Sessions with your trainer and workouts on your own are marked so you can tell them apart. Below that are all the workouts in your program.</p>`],
@@ -1667,18 +1683,18 @@ function voiceSheet(){const V=S.vl;const T=tgt(cur());
   <p class="note">Estimates from typical values. Check labels for exact numbers.</p>
   <div class="row end" style="margin-top:12px"><button type="button" class="btn" data-a="vlRedo">Start over</button><button class="btn pri"${V.rows.some(r=>r.cands[r.ci])?'':' disabled'}>Add all</button></div></form>`,true)}
 
-/* ---------- plan times, calendar sync, monthly reports ---------- */
+/* ---------- plan times, calendar feed, monthly reports ---------- */
 const fClock=hm=>{if(!hm||!/^\d{2}:\d{2}$/.test(hm))return'';let[h,m]=hm.split(':').map(Number);const ap=h<12?'AM':'PM';h=h%12||12;return`${h}:${String(m).padStart(2,'0')} ${ap}`};
 const byTime=a=>a.slice().sort((x,y)=>(x.at||'99')<(y.at||'99')?-1:(x.at||'99')>(y.at||'99')?1:0);
 const tset=()=>(S.tset&&S.tset.settings)||{};
 const calUrl=()=>S.tset&&S.tset.cal?`${SB_URL}/functions/v1/calendar/${S.tset.cal}.ics`:'';
 function optSheet(){const on=!!(S.tset&&S.tset.cal&&tset().cal),rep=!!tset().reports,u=calUrl();
   sheet(`<h3>Extras</h3><p class="note">Optional features. Both start off, so turn on only what you want.</p>
-  <section class="opt"><div class="row"><b style="flex:1">Calendar sync</b><span class="tag${on?' on':''}">${on?'On':'Off'}</span></div>
+  <section class="opt"><div class="row"><b style="flex:1">Calendar feed</b><span class="tag${on?' on':''}">${on?'On':'Off'}</span></div>
   <p class="note">Your "With you" sessions show up in Apple Calendar, Google Calendar or Outlook. Give a session a time in the Week tab and it shows at that time, otherwise it shows as an all-day event. Calendars check for changes about every hour.</p>
   ${on?`<input readonly value="${esc(u)}" aria-label="Calendar link" onclick="this.select()" style="font-size:13px">
-  <div class="pick" style="margin-top:8px"><a class="pickl" href="${esc(u.replace(/^https:/,'webcal:'))}">Add to iPhone or Mac calendar<small>Opens Calendar and asks to subscribe</small></a><button type="button" data-a="calCopy">Copy link<small>Google Calendar on a computer: Other calendars, +, From URL, paste</small></button><button type="button" data-a="calReset">Make a new link<small>The old link stops working. Use this if you shared it by mistake</small></button><button type="button" data-a="calOff">Turn off calendar sync</button></div>
-  <p class="note">Keep this link private. Anyone with it can see client names and session times.</p>`:`<button class="btn pri" data-a="calOn">Turn on calendar sync</button>`}</section>
+  <div class="pick" style="margin-top:8px"><a class="pickl" href="${esc(u.replace(/^https:/,'webcal:'))}">Add to iPhone or Mac calendar<small>Opens Calendar and asks to subscribe</small></a><button type="button" data-a="calCopy">Copy link<small>Google Calendar on a computer: Other calendars, +, From URL, paste</small></button><button type="button" data-a="calReset">Make a new link<small>The old link stops working. Use this if you shared it by mistake</small></button><button type="button" data-a="calOff">Turn off calendar feed</button></div>
+  <p class="note"><b>Private link:</b> anyone who has it can see client names and session times, no sign-in needed. Don't share it. If it leaks, tap <b>Make a new link</b> and the old one stops working.</p>`:`<button class="btn pri" data-a="calOn">Turn on calendar feed</button>`}</section>
   <section class="opt"><div class="row"><b style="flex:1">Monthly progress reports</b><span class="tag${rep?' on':''}">${rep?'On':'Off'}</span></div>
   <p class="note">A one-page summary for each client every month: workouts, strength gains, body weight, habits, check-ins and photos. Open it from a client's Progress tab and share it as an image. When it's on, clients can see their own report too.</p>
   <button class="btn${rep?'':' pri'}" data-a="repTog">${rep?'Turn off reports':'Turn on reports'}</button></section>
@@ -1686,7 +1702,7 @@ function optSheet(){const on=!!(S.tset&&S.tset.cal&&tset().cal),rep=!!tset().rep
 async function setTset(patch){if(S.demo){S.tset={...(S.tset||{}),settings:{...tset(),...patch}};return true}
   const next={...tset(),...patch};const r=await sb.from('trainers').update({settings:next}).eq('id',S.uid);if(r.error){toast("Couldn't save. Check your connection");return false}
   S.tset={...(S.tset||{}),settings:next};ls.set('trainvo.tset.'+S.uid,S.tset);return true}
-async function calSet(on,reset){if(S.demo){toast('Calendar sync is ready once you create an account');return}
+async function calSet(on,reset){if(S.demo){toast('Calendar feed is ready once you create an account');return}
   const r=await sb.rpc('set_cal_token',{p_on:on,p_reset:!!reset});if(r.error||!r.data||r.data.error){toast("Couldn't change it. Check your connection");return}
   S.tset={...(S.tset||{}),cal:r.data.token,settings:{...tset(),cal:on}};ls.set('trainvo.tset.'+S.uid,S.tset);optSheet()}
 const ymOf=ms=>{const d=new Date(ms);return d.getFullYear()*12+d.getMonth()};
@@ -1767,7 +1783,7 @@ function demoData(){const day=864e5,now=Date.now();const C={},X={},M={},N={},E={
   const T={};const tid=uid();T[tid]={id:tid,name:'Beginner full body',days:parse(EXAMPLE)};
   return{C,X,M,N,E,T}}
 function demoStart(){const D=demoData();mode='db';S.demo=true;S.uid='demo';S.me='Alex Demo';S.admin=false;S.clients=D.C;S.sessions=D.X;S.measures=D.M;S.nutriAll=D.N;S.entries=D.E;S.templates=D.T;S.access=Object.fromEntries(Object.keys(D.C).map(k=>[k,true]));S.ctok={};S.tset={code:null};OB={};obKey='';S.view='home';S.live=null;render();scrollTo(0,0)}
-const demoBar=()=>S.demo?`<div class="demobar"><span><b>Demo</b> · nothing is saved</span><button class="btn sm pri" data-a="demoJoin">Sign up</button><button class="btn sm" data-a="demoExit">Exit</button></div>`:'';
+const demoBar=()=>S.demo?`<div class="demobar"><span><b>Demo</b> · kept in this tab only</span><button class="btn sm pri" data-a="demoJoin">Sign up</button><button class="btn sm" data-a="demoExit">Exit</button></div>`:'';
 
 /* ---------- actions ---------- */
 const ij=b=>({i:+b.dataset.i,j:+b.dataset.j});
@@ -1804,10 +1820,13 @@ const A={
     sheet(`<h3>${client?'Your foods':'Your foods'}</h3>${client?`${me.length?me.map(x=>row(x,1)).join(''):'<p class="note">Foods you create show up here.</p>'}${tr.length?`<p class="mgrp">From your trainer</p>${tr.map(x=>row(x,0)).join('')}`:''}`:`<p class="note">Shared with all your clients, so they can log them too.</p>${tr.length?tr.map(x=>row(x,1)).join(''):'<p class="note">No foods yet. Use <b>Create a food</b> in Add food.</p>'}`}<div class="row" style="margin-top:14px">${client?'':'<button class="btn" data-a="cfNew">+ Create a food</button>'}<span style="flex:1"></span><button class="btn pri" data-a="cfBack">Done</button></div>`)},
   cfBack:()=>{if(S.cfFrom==='page'){closeSheet();render()}else nSheet()},
   cfNew:()=>{S.cfn={n:'',serv:'',cal:'',p:'',c:'',f:''};sheet(`<form data-s="cfSave"><h3>Create a food</h3><label for="cfnn">Food</label><input id="cfnn" data-f="cfn" data-k="n" placeholder="e.g. Sweetgreen harvest bowl" autocomplete="off" required><label for="cfns">Serving <span class="mute">(optional)</span></label><input id="cfns" data-f="cfn" data-k="serv" placeholder="e.g. bowl, sandwich, 1 cup" autocomplete="off"><div class="bgrid">${NT.map(([k,l,u])=>`<label>${l}${u?' ('+u+')':''}<input inputmode="decimal" data-f="cfn" data-k="${k==='cal'?'cal':k}" placeholder="–"></label>`).join('')}</div><p class="note">Numbers for one serving. All your clients can find it in Add food.</p><div class="row end" style="margin-top:12px"><button type="button" class="btn" data-a="cfList" data-k="keep">Cancel</button><button class="btn pri">Save</button></div></form>`)},
-  cfSave:async()=>{const x=S.cfn||{};if(!(x.n||'').trim()){toast('Name the food');return}if(await saveCustomFood(x)){toast('Saved. Your clients can log it now');A.cfList()}},
-  cfDel:async b=>{const id=b.dataset.id;if(mode==='client'){const d=cl((S.nutri||{})[SAVED]||{day:SAVED,items:[]});d.foods=(d.foods||[]).filter(x=>x.id!==id);saveNutri(d)}else{await setTset({foods:(tset().foods||[]).filter(x=>x.id!==id)})}A.cfList()},
-  nCopyDay:()=>{const day=S.nday||today();const prev=dkey(new Date(day+'T12:00').getTime()-864e5);const src=(S.nutri||{})[prev];if(!src||!(src.items||[]).length)return;
-    const d=cl((S.nutri||{})[day]||{day,items:[],water:0});d.items=(d.items||[]).concat(src.items.map(x=>({...cl(x),id:uid(),at:Date.now()})));saveNutri(d);render();toast(`Copied ${src.items.length} ${src.items.length===1?'food':'foods'}`)},
+  cfSave:async()=>{const x=S.cfn||{};if(!(x.n||'').trim()){toast('Name the food');return}if(await saveCustomFood(x)){toast('Saved. Your clients can log it now');render();A.cfList()}},
+  cfDel:async b=>{const id=b.dataset.id;if(mode==='client'){const d=cl((S.nutri||{})[SAVED]||{day:SAVED,items:[]});d.foods=(d.foods||[]).filter(x=>x.id!==id);saveNutri(d)}else{await setTset({foods:(tset().foods||[]).filter(x=>x.id!==id)})}render();A.cfList()},
+  nCopyDay:async()=>{const day=S.nday||today();const prev=dkey(new Date(day+'T12:00').getTime()-864e5);const src=(S.nutri||{})[prev];if(!src||!(src.items||[]).length)return;
+    const before=cl((S.nutri||{})[day]||{day,items:[],water:0});
+    if((before.items||[]).length&&!await ask(`This day already has ${plur(before.items.length,'food')}. Copy ${plur(src.items.length,'more food')} from the day before? Duplicates are possible.`,'Copy anyway'))return;
+    const d=cl(before);d.items=(d.items||[]).concat(src.items.map(x=>({...cl(x),id:uid(),at:Date.now()})));saveNutri(d);render();
+    toastUndo(`Copied ${src.items.length} ${src.items.length===1?'food':'foods'}`,()=>{saveNutri(before);render()})},
   nSaveMeal:b=>{const m=b.dataset.k;const day=S.nday||today();const its=(((S.nutri||{})[day]||{}).items||[]).filter(x=>(x.meal||'Snacks')===m);if(!its.length)return;
     S.smName=m==='Snacks'?'My snack':'My '+m.toLowerCase();S.smItems=its.map(x=>{const y=cl(x);delete y.at;return y});
     sheet(`<form data-s="nSaveMealGo"><h3>Save this meal</h3><p class="note">${its.map(x=>esc(x.name)).join(', ')}</p><label for="smn">Name</label><input id="smn" data-f="smName" value="${esc(S.smName)}" maxlength="40" autocomplete="off"><p class="note">It shows up in Add food so you can log it again in one tap.</p><div class="row end" style="margin-top:12px"><button type="button" class="btn" data-a="mClose">Cancel</button><button class="btn pri">Save</button></div></form>`)},
@@ -1824,7 +1843,11 @@ const A={
   nToggle:async()=>{const c=cl(cur());const off=!nutriOff(c);const first=c.name.split(' ')[0];
     if(off&&!await ask(`Turn off nutrition for ${first}? Their Nutrition tab disappears. Anything already logged is kept, and you can turn it back on anytime.`,'Turn off'))return;
     c.nutri={...(c.nutri||{}),off};saveClient(c);render();toast(off?`Nutrition off for ${first}`:`Nutrition on for ${first}`)},
-  nTgtSave:()=>{const c=cl(cur());const T=S.nt;c.nutri={off:false,cal:T.cal?String(num(T.cal)||''):'',p:T.p?String(num(T.p)||''):'',c:T.c?String(num(T.c)||''):'',f:T.f?String(num(T.f)||''):'',water:num(T.water)||8,showCal:T.showCal!==false};saveClient(c);closeSheet();render();toast('Targets saved')},
+  nTgtSave:()=>{const c=cl(cur());const T=S.nt;
+    const bad=(v,lo,hi)=>v!==''&&v!=null&&(!isFinite(num(v))||num(v)<lo||num(v)>hi);
+    if(bad(T.cal,800,10000)){toast('Calories look off. Use 800 to 10,000, or leave blank');return}
+    if(bad(T.p,0,1000)||bad(T.c,0,1000)||bad(T.f,0,1000)){toast('Protein, carbs and fat should be 0 to 1,000g, or blank');return}
+    if(bad(T.water,0,30)){toast('Water should be 0 to 30 cups');return}c.nutri={off:false,cal:T.cal?String(num(T.cal)||''):'',p:T.p?String(num(T.p)||''):'',c:T.c?String(num(T.c)||''):'',f:T.f?String(num(T.f)||''):'',water:num(T.water)||8,showCal:T.showCal!==false};saveClient(c);closeSheet();render();toast('Targets saved')},
   nView:b=>{const c=cur(),d=((S.nutriAll||{})[c.id]||{})[b.dataset.k];if(!d||!(d.items||[]).length)return;const T=tgt(c);
     sheet(`<h3>${esc(fDate(new Date(b.dataset.k+'T12:00').getTime()))}</h3>${nutriBars(T,dayTot(d))}${micPanel(dayTot(d))}${MEALS.map(m=>{const its=d.items.filter(x=>(x.meal||'Snacks')===m);return its.length?`<h4 style="margin:12px 0 4px;font-size:20px">${m}</h4>${its.map(x=>`<div class="fitem"><span><b>${esc(x.name)}</b><small>${[x.cal?r0(num(x.cal))+' cal':'',x.p?'P '+r0(num(x.p))+'g':'',x.c?'C '+r0(num(x.c))+'g':'',x.f?'F '+r0(num(x.f))+'g':''].filter(Boolean).join(' · ')}</small></span></div>`).join('')}`:''}).join('')}<p class="note">Water: ${num(d.water)} cups</p><div class="row end" style="margin-top:12px"><button class="btn pri" data-a="mClose">Close</button></div>`)},
   cDay:b=>{S.cday=b.dataset.k;render()},
@@ -1878,7 +1901,10 @@ const A={
   tSug:b=>{const t=document.getElementById('itext');if(!t)return;const L=tLine(t);const rest=(L.line.match(/\s+\d.*$/)||[''])[0];const nl=b.dataset.k+(rest||' ');t.value=t.value.slice(0,L.a)+nl+t.value.slice(L.b);S.imp.text=t.value;const pos=L.a+nl.length;t.focus();t.setSelectionRange(pos,pos);tLive(t)},
   import:()=>{closeSheet();const c=cur();S.imp={cid:c.id,text:'',days:null,target:'new',pname:'Program '+fShort(Date.now())};go('import')},
   iExample:()=>{S.imp.text=EXAMPLE;render()},
-  iParse:()=>{const d=parse(S.imp.text||'');if(S.imp.typing)d.forEach(x=>x.exercises.forEach(e=>{const m=tCanon(e.name);if(m)e.name=m}));if(!d.length){toast('No exercises found. One per line works best.');return}S.imp.days=d;go('import')},
+  iParse:async()=>{const d=parse(S.imp.text||'');if(S.imp.typing)d.forEach(x=>x.exercises.forEach(e=>{const m=tCanon(e.name);if(m)e.name=m}));if(!d.length){toast('No exercises found. One per line works best.');return}
+    const exs=d.flatMap(x=>x.exercises);const known=exs.filter(e=>tCanon(e.name)||LIB.some(l=>l.name.toLowerCase()===String(e.name).trim().toLowerCase())).length;
+    if(exs.length&&known<exs.length/2&&!await ask(`Only ${known} of ${exs.length} lines match known exercises. This may not be a workout. Preview it anyway? You can remove lines before saving.`,'Preview anyway'))return;
+    S.imp.days=d;go('import')},
   iBack:()=>{S.imp.days=null;render()},
   iCancel:()=>{if(S.imp&&S.imp.tpl){S.imp=null;go('home',{htab:'tpl'})}else go('client')},
   iDelDay:b=>{S.imp.days.splice(+b.dataset.i,1);if(!S.imp.days.length)S.imp.days=null;render()},
@@ -1917,7 +1943,7 @@ const A={
   newDay:()=>{closeSheet();const c=cur();const p=(c.programs||[])[0];S.draft={pid:p?p.id:uid(),day:{id:uid(),name:'Day '+((p?p.days.length:0)+1),exercises:[],warmup:[],cooldown:[]},wu:'',cd:''};go('editor')},
   editDay:b=>{const p=cur().programs.find(x=>x.id===b.dataset.p),d=p.days.find(x=>x.id===b.dataset.d);const day=fixDay(cl(d));S.draft={pid:p.id,day,wu:sideTxt(day.warmup),cd:sideTxt(day.cooldown)};go('editor')},
   eCancel:()=>{const D=S.draft;S.draft=null;if(D&&D.tpl){go('home',{htab:'tpl'});return}go('client')},
-  eSave:()=>{const D=S.draft;if(D.tpl){const t=cl(S.templates[D.tpl]||D.newTpl);D.day.name=D.day.name.trim()||'Day '+(t.days.length+1);D.day.warmup=sideParse(D.wu);D.day.cooldown=sideParse(D.cd);D.day.exercises.forEach(e=>e.name=e.name.trim()||'Exercise');const k=t.days.findIndex(x=>x.id===D.day.id);if(k>=0)t.days[k]=D.day;else t.days.push(D.day);saveTpl(t);S.draft=null;go('home',{htab:'tpl'});toast(D.newTpl?'Template saved':'Day saved');return}const c=cl(cur());c.programs=c.programs||[];let p=c.programs.find(x=>x.id===D.pid);if(!p){p={id:D.pid,name:'Program',days:[]};c.programs.push(p)}
+  eSave:()=>{const D=S.draft;if(!D.day.exercises.length&&!sideParse(D.wu).length&&!sideParse(D.cd).length){toast('Add at least one exercise before saving this day');return}if(D.tpl){const t=cl(S.templates[D.tpl]||D.newTpl);D.day.name=D.day.name.trim()||'Day '+(t.days.length+1);D.day.warmup=sideParse(D.wu);D.day.cooldown=sideParse(D.cd);D.day.exercises.forEach(e=>e.name=e.name.trim()||'Exercise');const k=t.days.findIndex(x=>x.id===D.day.id);if(k>=0)t.days[k]=D.day;else t.days.push(D.day);saveTpl(t);S.draft=null;go('home',{htab:'tpl'});toast(D.newTpl?'Template saved':'Day saved');return}const c=cl(cur());c.programs=c.programs||[];let p=c.programs.find(x=>x.id===D.pid);if(!p){p={id:D.pid,name:'Program',days:[]};c.programs.push(p)}
     D.day.name=D.day.name.trim()||'Untitled day';D.day.warmup=sideParse(D.wu);D.day.cooldown=sideParse(D.cd);D.day.exercises.forEach(e=>e.name=e.name.trim()||'Exercise');
     const k=p.days.findIndex(x=>x.id===D.day.id);if(k>=0)p.days[k]=D.day;else p.days.push(D.day);saveClient(c);S.draft=null;go('client',{tab:'program'});toast('Day saved')},
   eAdd:()=>{S.pick={mode:'edit',q:'',type:'reps',n:'3',cat:'all'};pickSheet()},
@@ -1984,6 +2010,18 @@ const A={
       saveClient(c2);toast(d.name+' updated')}
     if(c&&c.self)go('home',{htab:'me',open:s.id});else go('client',{cid:s.cid,tab:'history',open:s.id});summary(s)},
   discard:async()=>{if(!await ask('Discard this workout? Nothing from it will be saved.','Discard','d'))return;const s=S.live;S.live=null;S.cd=null;S.rest=null;delSession(s.id);go(mode==='client'?'chome':'client',{cid:s.cid})},
+  editSess:b=>{const s=S.sessions[b.dataset.id];if(!s)return;S.hs=cl(s);const c=S.clients[s.cid]||{};const u=wUnit(c);
+    sheet(`<form data-s="editSessSave"><h3>Edit session</h3><p class="note">${esc(s.dayName)} · fix the date or any set. Totals, bests and progress update from these numbers.</p>
+    <label for="hsdate">Date</label><input id="hsdate" type="date" data-f="hsdate" value="${dkey(s.start)}" max="${today()}">
+    ${S.hs.exercises.map((e,i)=>`<h4 style="margin:16px 0 6px;font-size:20px">${esc(e.name)}</h4>${e.sets.map((x,j)=>`<div class="row" style="flex-wrap:nowrap;gap:8px;margin-bottom:6px"><span class="mute" style="width:44px">Set ${j+1}</span><input inputmode="decimal" data-f="hsaw" data-i="${i}" data-j="${j}" value="${esc(x.aw||'')}" placeholder="Weight (${u})" aria-label="${esc(e.name)} set ${j+1} weight"><input inputmode="numeric" data-f="${e.type==='time'?'hsat':'hsar'}" data-i="${i}" data-j="${j}" value="${esc(e.type==='time'?(x.at||''):(x.ar||''))}" placeholder="${e.type==='time'?'Seconds':'Reps'}" aria-label="${esc(e.name)} set ${j+1} ${e.type==='time'?'seconds':'reps'}"><label class="chk2" style="margin:0"><input type="checkbox" data-f="hsdone" data-i="${i}" data-j="${j}" ${x.done?'checked':''}> Done</label></div>`).join('')}`).join('')}
+    <div class="row end" style="margin-top:16px"><button type="button" class="btn" data-a="mClose">Cancel</button><button class="btn pri">Save changes</button></div></form>`,true)},
+  editSessSave:()=>{const d=S.hs;if(!d||!S.sessions[d.id]){closeSheet();return}
+    for(const e of d.exercises)for(const x of e.sets){if(num(x.aw)<0||num(x.ar)<0||num(x.at)<0){toast('Weights, reps and seconds cannot be negative');return}}
+    const old=S.sessions[d.id];const nd=new Date((d._date||dkey(old.start))+'T12:00').getTime();
+    if(!isFinite(nd)||nd>Date.now()+864e5){toast('Pick a date that is not in the future');return}
+    const delta=nd-new Date(dkey(old.start)+'T12:00').getTime();
+    d.start=old.start+delta;if(old.end)d.end=old.end+delta;d.date=dkey(d.start);delete d._date;d.editedAt=Date.now();
+    S.sessions[d.id]=d;saveSession(d,true);S.hs=null;closeSheet();render();toast('Session updated')},
   delSess:async b=>{if(!await ask('Delete this session from history?','Delete','d'))return;delSession(b.dataset.id);render()},
   authTab:b=>{S.auth.tab=b.dataset.k;S.err='';render()},
   authMode:()=>{S.auth.signup=!S.auth.signup;S.err='';render()},
@@ -2025,6 +2063,12 @@ const A={
   plBar:b=>{S.pl.bar=+b.dataset.k;plateSheet()},
   pMet:b=>{S.pmet=b.dataset.k;render()},
   shareImg:()=>{const s=S.sessions[S.sumId];if(s)shareWorkout(s)},
+  shareBack:()=>{const s=S.sessions[S._share&&S._share.sid];if(s)summary(s);else closeSheet()},
+  shareImgGo:async()=>{const sh=S._share;if(!sh)return;const s=S.sessions[sh.sid];
+    if(NATIVE){await Nat.saveFile(sh.name,sh.blob)}
+    else{let shared=false;try{const f=new File([sh.blob],sh.name,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});shared=true}}catch(e){if(e&&e.name==='AbortError'){if(s)summary(s);return}}
+      if(!shared){saveFile(sh.name,sh.blob);toast('Image saved')}}
+    if(s)summary(s);else closeSheet()},
   msgSend:()=>{const t=(S.msgin||'').trim();if(!t)return;const c=cur();saveEntry({id:uid(),cid:c.id,kind:'msg',by:mode==='client'?'client':'trainer',text:t.slice(0,4000),at:Date.now()});S.msgin='';render();setTimeout(()=>{const th=document.querySelector('.thread');if(th)th.lastElementChild&&th.lastElementChild.scrollIntoView({block:'end'})},30)},
   msgDel:async b=>{if(!await ask('Delete this message?','Delete','d'))return;delEntry(b.dataset.id);render()},
   formOpen:b=>{S.fk=b.dataset.k;S.fa={};formSheet(S.fk)},
@@ -2087,16 +2131,17 @@ const A={
   repCopy:()=>{const c=S.clients[S.repCid];if(c)copyText(reportText(c,monthReport(c,S.repYm)),null,'Report copied. Paste it in a text or email')},
   repImg:()=>{const c=S.clients[S.repCid];if(c)reportImg(c,monthReport(c,S.repYm))},
   demoGo:()=>demoStart(),
-  demoExit:()=>{S.demo=false;try{location.reload()}catch(e){}},
-  demoJoin:()=>{S.demo=false;mode='out';S.clients={};S.sessions={};S.entries={};S.measures={};S.nutriAll={};S.auth={tab:'trainer',signup:true,email:'',pw:'',name:'',first:'',last:'',trainer:'',amb:false,code:'',pin:'',needPin:false};S.view='home';render();scrollTo(0,0)},
+  demoExit:()=>{S.demo=false;demoClear();try{location.reload()}catch(e){}},
+  demoJoin:()=>{S.demo=false;demoClear();mode='out';S.clients={};S.sessions={};S.entries={};S.measures={};S.nutriAll={};S.auth={tab:'trainer',signup:true,email:'',pw:'',name:'',first:'',last:'',trainer:'',amb:false,code:'',pin:'',needPin:false};S.view='home';render();scrollTo(0,0)},
   tipX:()=>{ls.set('trainvo.tip.wk',1);render()},
   welcomeX:b=>{ls.set('trainvo.welcome.'+b.dataset.k,1);render()},welcomeGo:b=>{ls.set('trainvo.welcome.'+b.dataset.k,1);render();guideSheet(b.dataset.k)},
   cMenu:()=>{const H=t=>`<p class="mgrp">${t}</p>`,pv=ls.get('trainvo.preview');const set=nativeRows()+(NATIVE?'':'<button type="button" data-a="installHelp">Add Trainvo to your home screen</button>');sheet(`<h3>Options</h3>
   ${pv?'<div class="pick"><button type="button" data-a="cOut">Back to trainer view<small>You were previewing as this client</small></button></div>':''}
-  ${set?H('Settings')+'<div class="pick">'+set+'</div>':''}
+  ${H('Settings')}<div class="pick"><div style="padding:4px 2px"><b>Weight units</b><small style="display:block;color:var(--mute)">How weights show on this device</small><div class="seg" style="margin-top:8px"><button type="button" class="${wUnit(cur())==='lb'?'on':''}" data-a="cUnits" data-k="lb">lb</button><button type="button" class="${wUnit(cur())==='kg'?'on':''}" data-a="cUnits" data-k="kg">kg</button></div></div>${set}</div>
   ${H('Help')}<div class="pick"><button type="button" data-a="guide" data-k="client">How to use Trainvo<small>Signing in, workouts, food and more</small></button><a class="pickl" href="${WEB}support.html" target="_blank" rel="noopener">Help &amp; support<small>Common questions</small></a><button type="button" data-a="privacy">Privacy &amp; terms</button></div>
   ${pv?'':`${H('Account')}<div class="pick"><button type="button" data-a="cOut">Sign out<small>You can sign back in with your name</small></button><button type="button" class="danger" data-a="cDelMe">Delete my data<small>Removes what you logged and signs you out</small></button></div>`}
   <div class="row end" style="margin-top:14px"><button class="btn" data-a="mClose">Close</button></div>`)},
+  cUnits:b=>{ls.set('trainvo.units.'+S.cid,b.dataset.k);closeSheet();render();toast('Weights now show in '+b.dataset.k)},
   cOut:async()=>{if(unsaved()&&!await ask(`${unsaved()} changes haven't saved yet. Sign out anyway and lose them?`,'Sign out','d'))return;ls.del(obKey);ls.del(snapKey());ls.del(TKEY);ls.del('trainvo.preview');location.reload()},
   copyMsg:()=>copyText(S.msg,'msgbox','Copied. Paste it in a text'),
   cMsgSend:()=>{const s=S.sessions[S.sumId];const v=(S.cmsg||'').trim();closeSheet();if(!s||!v){return}s.msg=v;s.msgAt=Date.now();saveSession(s,true);render();toast('Sent to your trainer')},
@@ -2138,7 +2183,7 @@ const A={
   tAccess:()=>{const c=cur();S.access=S.access||{};const on=S.access[c.id]===false;S.access[c.id]=on;enqueue('a'+c.id,{t:'acc',id:c.id,on});closeSheet();toast(on?'Access on':`${c.name} can't sign in now`)},
   acct:()=>{const H=t=>`<p class="mgrp">${t}</p>`;sheet(`<h3>${S.me?esc(S.me):'Your account'}</h3><p class="note">Your clients and sessions are private to you. Other trainers using Trainvo only see their own.</p>
   ${H('Clients')}<div class="pick"><button type="button" data-a="qrOpen">My QR code<small>${S.tset&&S.tset.code?"On · clients scan it to join you":"Let clients add themselves by scanning"}</small></button>${S.admin?'<button type="button" data-a="invites">Invite a trainer<small>Make an invite code and see who joined</small></button>':''}</div>
-  ${H('Settings')}<div class="pick"><button type="button" data-a="optOpen">Extras<small>Calendar sync and monthly reports${(tset().cal||tset().reports)?' · '+[tset().cal?'calendar on':'',tset().reports?'reports on':''].filter(Boolean).join(', '):' · both off'}</small></button>${nativeRows()}${NATIVE?'':'<button type="button" data-a="installHelp">Add Trainvo to your home screen</button>'}</div>
+  ${H('Settings')}<div class="pick"><button type="button" data-a="optOpen">Extras<small>Calendar feed and monthly reports${(tset().cal||tset().reports)?' · '+[tset().cal?'calendar on':'',tset().reports?'reports on':''].filter(Boolean).join(', '):' · both off'}</small></button>${nativeRows()}${NATIVE?'':'<button type="button" data-a="installHelp">Add Trainvo to your home screen</button>'}</div>
   ${H('Help')}<div class="pick"><button type="button" data-a="guide" data-k="trainer">How to use Trainvo<small>Quick guide for you and your clients</small></button><a class="pickl" href="${WEB}support.html" target="_blank" rel="noopener">Help &amp; support<small>Common questions and how to reach us</small></a><button type="button" data-a="privacy">Privacy &amp; terms</button></div>
   ${S.demo?`${H('Demo')}<div class="pick"><button type="button" data-a="demoJoin">Create a real account</button><button type="button" data-a="demoExit">Exit the demo</button></div>`:`${H('Account')}<div class="pick"><button type="button" data-a="newPw">Change password</button><button type="button" data-a="backup">Download a copy<small>Optional. Everything already saves online on its own. This gives you a spreadsheet copy</small></button><button type="button" data-a="restore">Restore from a copy</button><button type="button" data-a="tOut">Sign out${unsaved()?' <small>'+unsaved()+' changes not saved yet</small>':''}</button><button type="button" class="danger" data-a="delAcct">Delete my account<small>Removes you and all your clients\' data</small></button></div>`}
   <div class="row end" style="margin-top:14px"><button class="btn pri" data-a="mClose">Done</button></div>`)},
@@ -2156,9 +2201,10 @@ const A={
       const strip=r=>{const x={...r};delete x.pin_hash;delete x.pin_fail;delete x.pin_lock;delete x.client_token;return x};
       const data={app:'Trainvo',version:1,exported_at:new Date().toISOString(),trainer:S.me||'',clients:c.data.map(strip),sessions:se.data,templates:tp.data,measures:m.data,nutrition:n.data};
       saveFile(`Trainvo backup ${today()}.json`,new Blob([JSON.stringify(data)],{type:'application/json'}));
-      ls.set('trainvo.lastBackup.'+S.uid,Date.now());closeSheet();render();toast(`Copy saved: ${plur(data.clients.length,'client')}, ${plur(data.sessions.length,'session')}`)}
+      ls.set('trainvo.lastBackup.'+S.uid,Date.now());closeSheet();render();toast(`Copy saved: ${plur(data.clients.filter(r=>!(r.data&&r.data.self)).length,'client')}${data.clients.some(r=>r.data&&r.data.self)?' plus your own tracking':''}, ${plur(data.sessions.length,'session')}`)}
     catch(e){console.warn(e);toast("Couldn't make the backup. Check your connection")}},
-  restore:()=>{const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{const f=i.files[0];if(!f)return;
+  restore:()=>{sheet(`<h3>Restore from a copy</h3><p class="note">Pick a Trainvo backup file (.json) you downloaded earlier. You'll see how many clients, sessions and templates it contains before anything changes.</p><p class="note">Restoring replaces anything that's in both your account and the file with the file's copy. Nothing else is deleted, and it's safe to run again.</p><div class="row end" style="margin-top:14px"><button type="button" class="btn" data-a="mClose">Cancel</button><button type="button" class="btn pri" data-a="restorePick">Choose backup file</button></div>`)},
+  restorePick:()=>{const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{const f=i.files[0];if(!f)return;
       let d;try{d=JSON.parse(await f.text())}catch(e){toast("That file isn't a Trainvo backup");return}
       if(d.app!=='Trainvo'||!Array.isArray(d.clients)){toast("That file isn't a Trainvo backup");return}
       if(!await ask(`Restore ${plur(d.clients.length,'client')}, ${plur((d.sessions||[]).length,'session')} and ${plur((d.templates||[]).length,'template')} from ${fShort(new Date(d.exported_at).getTime())}? Anything that's in both is replaced with the copy from the file. Nothing else is deleted.`,'Restore'))return;
@@ -2187,8 +2233,9 @@ function planSheet(){const c=cur(),any=S.pk.startsWith('wk-');if(any)S.pmode='so
 function bests(s){const out=[];const prev=Object.values(S.sessions).filter(x=>x.cid===s.cid&&x.status==='done'&&x.id!==s.id&&x.start<s.start);
   s.exercises.forEach(e=>{const ds=e.sets.filter(work);if(!ds.length)return;const k=xKey(e.name);const tm=e.type==='time';
     const now=Math.max(0,...ds.map(x=>tm?num(x.at):num(x.aw)));if(!now)return;
-    let was=0,seen=false;prev.forEach(p=>p.exercises.forEach(pe=>{if(xKey(pe.name)!==k)return;seen=true;pe.sets.filter(work).forEach(x=>{was=Math.max(was,tm?num(x.at):num(x.aw))})}));
-    if(seen&&was>0&&now>was)out.push({name:e.name,now,was,u:tm?'sec':wUnit(S.clients[s.cid])})});return out}
+    let was=0,seen=false,wasReps=0;prev.forEach(p=>p.exercises.forEach(pe=>{if(xKey(pe.name)!==k)return;seen=true;pe.sets.filter(work).forEach(x=>{const v=tm?num(x.at):num(x.aw);if(v>was){was=v;wasReps=num(x.ar)}else if(v===was)wasReps=Math.max(wasReps,num(x.ar))})}));
+    const nowReps=Math.max(0,...ds.filter(x=>num(x.aw)===now).map(x=>num(x.ar)));
+    if(seen&&was>0&&(now>was||(!tm&&now===was&&nowReps>wasReps)))out.push({name:e.name,now:tm||now>was?now:`${now} × ${nowReps}`,was:tm||now>was?was:`${was} × ${wasReps}`,u:tm?'sec':wUnit(S.clients[s.cid])})});return out}
 function platesFor(total,bar,u){const P=u==='kg'?[25,20,15,10,5,2.5,1.25]:[45,35,25,10,5,2.5];let side=(total-bar)/2;if(side<-1e-9)return null;const out=[];for(const p of P){while(side>=p-1e-9){out.push(p);side-=p}}return{out,left:Math.round(side*2*100)/100}}
 function plateRes(){const P=S.pl,u=P.u,t=num(P.w);if(!t)return'<p class="note">Type the weight you want on the bar.</p>';if(t<P.bar)return`<p class="note">That's less than the bar (${P.bar} ${u}).</p>`;
   const r=platesFor(t,P.bar,u);const step=u==='kg'?2.5:5;const rd=v=>Math.max(P.bar,Math.round(v/step)*step);
@@ -2216,9 +2263,9 @@ async function shareWorkout(s){const c=S.clients[s.cid]||{};const u=wUnit(c);con
     g.font=`700 52px ${BC}`;g.textAlign='right';g.fillText(x.t,W-80,y+4);g.textAlign='left';if(x.pr){g.fillStyle='#ffd34d';g.font=`700 24px ${IN}`;g.fillText('NEW BEST',80,y+36)}});
   g.fillStyle='rgba(255,255,255,.6)';g.font=`500 28px ${IN}`;g.fillText('trainvo.app',80,H-80);
   const blob=await new Promise(r=>cv.toBlob(r,'image/png'));if(!blob)return toast("Couldn't make the image");const name='Trainvo workout.png';
-  if(NATIVE)return Nat.saveFile(name,blob);
-  try{const f=new File([blob],name,{type:'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e&&e.name==='AbortError')return}
-  saveFile(name,blob);toast('Image saved')}
+  if(S._share&&S._share.url)URL.revokeObjectURL(S._share.url);
+  S._share={blob,name,sid:s.id,url:URL.createObjectURL(blob)};
+  sheet(`<h3>Share image</h3><p class="note">This is exactly what will be shared or saved.</p><img src="${S._share.url}" alt="Workout summary image preview" style="width:100%;border-radius:14px;display:block"><div class="row end" style="margin-top:14px;flex-wrap:wrap"><button class="btn" data-a="shareBack">Back</button><button class="btn pri" data-a="shareImgGo">Share / save image</button></div>`,true)}
 function summary(s){const k=counts(s);let vol=0;s.exercises.forEach(e=>{if(e.type!=='time')e.sets.forEach(x=>{if(work(x))vol+=num(x.aw)*num(x.ar)})});
   const b=bests(s);const c=S.clients[s.cid]||{};const tn=c.trainer?c.trainer.split(' ')[0]:'your trainer';S.sumId=s.id;
   S.msg=`${(c.name||'').split(' ')[0]}, great work today! ${s.dayName}: ${k.d} ${k.d===1?'set':'sets'} in ${fDur((s.end||Date.now())-s.start)}.`+(b.length?` New bests: ${b.map(x=>`${x.name} ${x.now} ${x.u}`).join(', ')}.`:'');
@@ -2378,6 +2425,11 @@ function onField(e){const el=e.target,f=el.dataset.f;if(!f)return;const v=el.val
     case'nt':S.nt[el.dataset.k]=v;break;
     case'ntcal':S.nt.showCal=el.checked;break;
     case'cmsg':S.cmsg=v;break;
+    case'hsdate':if(S.hs)S.hs._date=v;break;
+    case'hsaw':S.hs.exercises[i].sets[j].aw=v;break;
+    case'hsar':S.hs.exercises[i].sets[j].ar=v;break;
+    case'hsat':S.hs.exercises[i].sets[j].at=v;break;
+    case'hsdone':S.hs.exercises[i].sets[j].done=el.checked;break;
     case'bm':S.bm[el.dataset.k]=v;break;
     case'au':S.auth[el.dataset.k]=v;break;
     case'ps':S.pinset[el.dataset.k]=v.replace(/\D/g,'').slice(0,4);break;
@@ -2387,7 +2439,7 @@ function onField(e){const el=e.target,f=el.dataset.f;if(!f)return;const v=el.val
     case'pkn':S.pick.n=v;break;
   }}
 document.addEventListener('input',onField);
-document.addEventListener('change',e=>{if(e.target.id==='photoIn'){photoAdd(e.target);return}if(e.target.dataset.f==='pkgVis'){A.pkgVis(e.target);return}if(e.target.dataset.f==='ptime'){A.ptime(e.target);return}if(e.target.dataset.f==='plen'){A.plen(e.target);return}if(e.target.dataset.f==='nfsave'){S.nf.save=e.target.checked;return}if(e.target.dataset.f==='st'||e.target.dataset.f==='at'){const t=toSec(e.target.value);if(t!==e.target.value){e.target.value=t;onField({target:e.target,type:'input'})}}if(e.target.dataset.f==='erest'){onField(e);return}const f=e.target.dataset.f;if(f==='itarget'||f==='nunit'||f==='vlfood'||f==='vlunit')onField(e)});
+document.addEventListener('change',e=>{if(e.target.id==='photoIn'){photoAdd(e.target);return}if(e.target.dataset.f==='pkgVis'){A.pkgVis(e.target);return}if(e.target.dataset.f==='ptime'){A.ptime(e.target);return}if(e.target.dataset.f==='plen'){A.plen(e.target);return}if(e.target.dataset.f==='nfsave'){S.nf.save=e.target.checked;return}if(e.target.dataset.f==='hsdone'){onField(e);return}if(e.target.dataset.f==='st'||e.target.dataset.f==='at'){const t=toSec(e.target.value);if(t!==e.target.value){e.target.value=t;onField({target:e.target,type:'input'})}}if(e.target.dataset.f==='erest'){onField(e);return}const f=e.target.dataset.f;if(f==='itarget'||f==='nunit'||f==='vlfood'||f==='vlunit')onField(e)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.hidden)closeSheet()});
 boot();
 const APP_VER=(document.querySelector('meta[name=trainvo-version]')||{}).content||'';
