@@ -56,7 +56,7 @@ input,textarea,select{font:inherit;font-size:16px;color:var(--ink);background:va
 .hgrid td,.hgrid th{text-align:center}.hgrid td:first-child,.hgrid th:first-child{text-align:start}
 .pkg.low{border-color:#d9a400}.pkg.out{border-color:var(--hot)}
 .badges{display:flex;flex-wrap:wrap;gap:6px}.badge{background:var(--soft);color:var(--acc);border-radius:999px;padding:4px 12px;font-weight:600;font-size:14px}.milestone{background:var(--soft);color:var(--acc);font-weight:700;border-radius:12px;padding:10px 14px;margin:0 0 12px}
-.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:8px 0}.pgrid .ph{background:none;border:0;padding:0;display:flex;flex-direction:column;gap:2px;cursor:pointer;font:inherit;color:var(--mute);font-size:12px}.pgrid img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;background:var(--fld)}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:8px 0}.pgrid .ph{background:none;border:0;padding:0;display:flex;flex-direction:column;gap:2px;cursor:pointer;font:inherit;color:var(--mute);font-size:12px}.pgrid img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;background:var(--fld)}.phph{width:100%;aspect-ratio:3/4;border-radius:10px;background:var(--soft);color:var(--mute);display:flex;flex-direction:column;gap:2px;align-items:center;justify-content:center;font-size:12px}.phph b{font-size:26px;color:var(--ink)}.phbig .phph{aspect-ratio:4/3}
 img.loading{background:var(--fld);min-height:80px}.phbig img{width:100%;border-radius:12px}.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cmp figure{margin:0}.cmp img{width:100%;border-radius:10px}.cmp figcaption{color:var(--mute);font-size:13px;text-align:center}
 .tabs .dot{background:var(--hot);color:#fff;border-radius:999px;font-size:11px;padding:1px 6px;margin-inline-start:4px;vertical-align:middle}
 .vmic{margin:6px 0 10px}.vmic.on{background:var(--hot);color:#fff;border-color:var(--hot)}.vrow{border-top:1px solid var(--line);padding:10px 0}.vrow select{width:100%}
@@ -842,7 +842,7 @@ function home(){
   if(mode==='out')return S.join?joinV():authV();
   if(mode==='loading')return`<main class="wrap" style="padding-top:48px"><h1 style="font-size:44px">Trainvo</h1><p class="note">Loading…</p></main>`;
   const n=sorted().length;
-  const note='';
+  const note=S.demo&&(S.htab||'clients')==='clients'?`<div class="welcome"><p><b>Demo tour</b>Sample clients with different goals, programs and food logs. Try Maria's knee-friendly plan, Jordan's pending check-in, or see exactly what a client sees.</p><div class="row" style="flex-wrap:wrap"><button class="btn sm" data-a="demoTour" data-k="maria">Maria · knee rehab</button><button class="btn sm" data-a="demoTour" data-k="jordan">Jordan · check-in due</button><button class="btn sm pri" data-a="demoTour" data-k="preview">See what Chris sees</button><button class="btn sm" data-a="qrOpen">QR preview</button></div></div>`:'';
   const body=mode==='loading'?`<p class="note">Loading your clients…</p>`:!n?`<div class="empty"><h2>Add your first client</h2><p>Create a profile, paste in their program, and start logging sessions.</p><div class="row" style="justify-content:center;margin-top:16px"><button class="btn pri" data-a="newClient">+ New client</button><button class="btn" data-a="sample">Load a sample client</button></div><p class="note" style="text-align:center;margin-top:14px">Clients can also add themselves: <button type="button" class="link" data-a="qrOpen">share your QR code</button></p><div class="row" style="justify-content:center;margin-top:8px"></div></div>`
     :`${attention()}<input type="search" placeholder="Search clients" value="${esc(S.q)}" data-f="q" aria-label="Search clients"><div id="clist">${clientCards()}</div>${S.dl?'<div class="row" style="margin-top:16px"><button class="btn" data-a="xlAll">Export all clients to Excel</button></div>':''}`;
   const who=mode==='db'?`<span class="sync mute" style="font-size:13px"></span><button class="acct" data-a="acct" aria-label="Account"><span class="av sm">${esc(initials(S.me||'Me'))}</span></button>`:'';
@@ -1013,17 +1013,18 @@ function wEx(s,e,i){const tm=e.type==='time';const L=lastFor(s.cid,e.name,s.id);
 let navKey='',navPop=false;
 function navState(){return{view:S.view,cid:S.cid||null,tab:S.tab||null,htab:S.htab||null,ctab:S.ctab||null}}
 function navPush(){try{const st=navState(),k=JSON.stringify(st);if(k===navKey)return;const first=!navKey;navKey=k;if(navPop||first)window.history.replaceState(st,'');else window.history.pushState(st,'')}catch(e){}}
-addEventListener('popstate',e=>{const st=e.state;navPop=true;closeSheet();
+addEventListener('popstate',e=>{const st=e.state;navPop=true;closeSheet();if(S.demoPrev&&(!st||st.view!=='chome')){S.demoPrev=null;mode='db';S.nutri=null}
   if(st&&st.view){S.view=st.view;S.cid=st.cid;if(st.tab)S.tab=st.tab;if(st.htab)S.htab=st.htab;if(st.ctab)S.ctab=st.ctab}
   else{S.view=mode==='client'?'chome':'home'}
   if(S.view==='workout'&&!S.live)S.view=mode==='client'?'chome':'home';
   if(S.view==='client'&&!S.clients[S.cid])S.view='home';
   render();navPop=false;scrollTo(0,0)});
-function demoSave(){if(!S.demo)return;try{sessionStorage.setItem('trainvo.demo',JSON.stringify({clients:S.clients,sessions:S.sessions,measures:S.measures||{},nutriAll:S.nutriAll||{},entries:S.entries||{},templates:S.templates||{},access:S.access||{},tset:S.tset||{code:null},me:S.me,view:S.view,cid:S.cid,tab:S.tab,htab:S.htab,ctab:S.ctab,liveId:S.live?S.live.id:null,open:S.open||null}))}catch(e){}}
+function demoSave(){if(!S.demo)return;try{sessionStorage.setItem('trainvo.demo',JSON.stringify({clients:S.clients,sessions:S.sessions,measures:S.measures||{},nutriAll:S.nutriAll||{},entries:S.entries||{},templates:S.templates||{},access:S.access||{},tset:S.tset||{code:null},me:S.me,view:S.view,cid:S.cid,tab:S.tab,htab:S.htab,ctab:S.ctab,liveId:S.live?S.live.id:null,open:S.open||null,demoPrev:S.demoPrev||null}))}catch(e){}}
 function demoRestore(){try{const d=JSON.parse(sessionStorage.getItem('trainvo.demo')||'null');if(!d||!d.clients)return false;
-  mode='db';S.demo=true;S.uid='demo';S.me=d.me||'Alex Demo';S.admin=false;S.clients=d.clients;S.sessions=d.sessions||{};S.measures=d.measures||{};S.nutriAll=d.nutriAll||{};S.entries=d.entries||{};S.templates=d.templates||{};S.access=d.access||{};S.ctok={};S.tset=d.tset||{code:null};OB={};obKey='';
+  mode='db';S.demo=true;S.uid='demo';S.me=d.me||DEMO_TRAINER;S.admin=false;S.clients=d.clients;S.sessions=d.sessions||{};S.measures=d.measures||{};S.nutriAll=d.nutriAll||{};S.entries=d.entries||{};S.templates=d.templates||{};S.access=d.access||{};S.ctok={};S.tset=d.tset||{code:null};OB={};obKey='';
   S.view=d.view||'home';S.cid=d.cid||null;S.tab=d.tab||'program';S.htab=d.htab;S.ctab=d.ctab;S.open=d.open||null;
   S.live=d.liveId?S.sessions[d.liveId]||null:null;if(S.view==='workout'&&!S.live)S.view='home';if(S.view==='client'&&!S.clients[S.cid])S.view='home';
+  if(d.demoPrev&&S.clients[d.demoPrev.cid]){S.demoPrev=d.demoPrev;mode='client';S.cid=d.demoPrev.cid;S.nutri=(S.nutriAll||{})[S.cid]||{};S.view='chome'}
   render();return true}catch(e){return false}}
 function demoClear(){try{sessionStorage.removeItem('trainvo.demo')}catch(e){}}
 function render(){navPush();demoSave();setTimeout(setSync,0);const f={home,client,editor,import:importV,workout,chome}[S.view]||home;document.body.dataset.view=S.view||'home';app.innerHTML=(S.demo?demoBar():'')+f();tick();setTimeout(mountFigs,0);tabHints();if(NATIVE&&(mode==='client'||mode==='db'))Nat.planSoon()}
@@ -1555,11 +1556,11 @@ function saveEntry(e,img){S.entries=S.entries||{};S.entries[e.id]=e;if(img){S.im
 function delEntry(id){delete (S.entries||{})[id];if(mode==='db')enqueue('e'+id,{t:'de',id});else if(mode==='client')enqueue('e'+id,{t:'cde',id,tok:ctoken()})}
 const seenKey=cid=>'trainvo.seen.'+(mode==='client'?'c':'t')+cid;
 function unread(cid){const seen=ls.get(seenKey(cid))||0;const other=mode==='client'?'trainer':'client';return entriesOf(cid).filter(e=>e.kind!=='photo'&&e.by===other&&(e.at||0)>seen).length}
-function markSeen(cid){ls.set(seenKey(cid),Date.now())}
+function markSeen(cid){if(S.demoPrev)return;ls.set(seenKey(cid),Date.now())}
 async function getImg(id){S.imgs=S.imgs||{};if(S.imgs[id])return S.imgs[id];if(!sb)return null;
   try{let v=null;if(mode==='client'){const r=await sb.rpc('client_entry_img',{p_token:ctoken(),p_id:id});v=r.data}else{const r=await sb.from('entries').select('img').eq('id',id).maybeSingle();v=r.data&&r.data.img}
     if(v){S.imgs[id]=v;document.querySelectorAll(`img[data-img="${CSS.escape(id)}"]`).forEach(el=>{el.src=v;el.classList.remove('loading')})}return v}catch(e){return null}}
-function imgTag(e,cls){const src=(S.imgs||{})[e.id];if(!src)setTimeout(()=>getImg(e.id),0);return`<img class="${cls||''}${src?'':' loading'}" data-img="${esc(e.id)}" ${src?`src="${src}"`:''} alt="Progress photo, ${esc(fShort(e.date||e.at))}">`}
+function imgTag(e,cls){if(e.demoPh)return`<span class="phph ${cls||''}"><b>${esc(e.demoPh)}</b><span>Sample photo</span>${e.demoWt?`<span>${esc(e.demoWt)}</span>`:''}</span>`;const src=(S.imgs||{})[e.id];if(!src)setTimeout(()=>getImg(e.id),0);return`<img class="${cls||''}${src?'':' loading'}" data-img="${esc(e.id)}" ${src?`src="${src}"`:''} alt="Progress photo, ${esc(fShort(e.date||e.at))}">`}
 // Shrink a photo on the phone before it's saved (about 900 px, under 550 KB).
 function shrinkPhoto(file){return new Promise((res,rej)=>{const r=new FileReader();r.onerror=rej;r.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{const M=900;let w=im.width,h=im.height;const k=Math.min(1,M/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);
   const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(im,0,0,w,h);let q=.78,out=cv.toDataURL('image/jpeg',q);while(out.length>550000&&q>.35){q-=.1;out=cv.toDataURL('image/jpeg',q)}res(out)};im.src=r.result};r.readAsDataURL(file)})}
@@ -1731,7 +1732,7 @@ function optSheet(){const on=!!(S.tset&&S.tset.cal&&tset().cal),rep=!!tset().rep
 async function setTset(patch){if(S.demo){S.tset={...(S.tset||{}),settings:{...tset(),...patch}};return true}
   const next={...tset(),...patch};const r=await sb.from('trainers').update({settings:next}).eq('id',S.uid);if(r.error){toast("Couldn't save. Check your connection");return false}
   S.tset={...(S.tset||{}),settings:next};ls.set('trainvo.tset.'+S.uid,S.tset);return true}
-async function calSet(on,reset){if(S.demo){toast('Calendar feed is ready once you create an account');return}
+async function calSet(on,reset){if(S.demo){demoCalSheet();return}
   const r=await sb.rpc('set_cal_token',{p_on:on,p_reset:!!reset});if(r.error||!r.data||r.data.error){toast("Couldn't change it. Check your connection");return}
   S.tset={...(S.tset||{}),cal:r.data.token,settings:{...tset(),cal:on}};ls.set('trainvo.tset.'+S.uid,S.tset);optSheet()}
 const ymOf=ms=>{const d=new Date(ms);return d.getFullYear()*12+d.getMonth()};
@@ -1790,29 +1791,110 @@ async function reportImg(c,r){try{await document.fonts.load('700 80px "Barlow Co
 const repBtn=(c,own)=>(own?c.reports:tset().reports)?`<button class="btn" data-a="repOpen" data-id="${esc(c.id)}" style="margin:12px 0 0;width:100%">📅 ${own?'Your':'Monthly'} report for ${esc(ymName(ymOf(Date.now())).split(' ')[0])}</button>`:'';
 
 /* ---------- try-it demo: sample trainer account that lives only in this browser tab ---------- */
+const DEMO_TRAINER='Alex Rivera';
 function demoData(){const day=864e5,now=Date.now();const C={},X={},M={},N={},E={};
-  const mk=(name,goal,notes,w0,wt0,extra)=>{const days=parse(EXAMPLE);const c={id:uid(),created:now-40*day,name,goal,notes,programs:[{id:uid(),name:'Upper / Lower',days}],units:'lb',...extra};C[c.id]=c;
-    [24,17,10,3].forEach((back,k)=>{const d=days[k%days.length];const st=now-back*day+(8+k)*36e5;const s={id:uid(),cid:c.id,pid:c.programs[0].id,did:d.id,dayName:d.name,date:dkey(st),start:st,end:st+(48+k*2)*6e4,status:'done',notes:k===3?'Moved well today.':'',exercises:d.exercises.map(toLive)};
-      s.exercises.forEach(e=>e.sets.forEach((x,j)=>{x.done=true;if(e.type==='time')x.at=e.sets[j].t||'40';else{x.ar=String(parseInt(x.r)||10);const base=num(x.w)||w0;x.aw=base?String(base+5*Math.floor(k/2)):''}}));X[s.id]=s});
-    [28,14,1].forEach((back,k)=>{const id=uid();M[id]={id,cid:c.id,by:'trainer',date:now-back*day,weight:String(wt0-k*1.5),waist:String(34-k*0.5),notes:''}});
+  const P={
+   jordan:`Day 1 - Full body A\nGoblet Squat 3x10 @ 35\nDB Bench Press 3x10 @ 40\nSeated Cable Row 3x12 @ 90\nRomanian Deadlift 2x10 @ 95\nFarmer Carry 3x40s @ 45\n\nDay 2 - Full body B\nLeg Press 3x12 @ 180\nLat Pulldown 3x10 @ 100\nDB Shoulder Press 2x10 @ 25\nHip Thrust 3x10 @ 95\nDead Bug 3x8`,
+   maria:`Day 1 - Knee-friendly strength\nBox Squat 3x8 @ 45\nLeg Press 3x10 @ 90\nSeated Cable Row 3x12 @ 60\nGlute Bridge 3x12\nStanding Calf Raise 2x12\n\nDay 2 - Rehab + upper\nStep-ups 2x8 @ 10\nRomanian Deadlift 3x8 @ 65\nChest Press Machine 3x10 @ 50\nLat Pulldown 3x10 @ 70\nStationary Bike 1x12 min`,
+   chris:`Day 1 - Upper strength\nBench Press 4x6 @ 185\nBarbell Row 4x8 @ 155\nDB Shoulder Press 3x10 @ 50\nLat Pulldown 3x10 @ 160\nIncline DB Press 3x10 @ 65\n\nDay 2 - Lower strength\nBack Squat 4x5 @ 245\nRomanian Deadlift 3x8 @ 205\nLeg Press 3x10 @ 360\nWalking Lunges 2x12 @ 40\nStanding Calf Raise 4x12 @ 180`,
+   me:`Day 1 - Upper\nBench Press 4x8 @ 165\nSeated Cable Row 4x10 @ 140\nDB Shoulder Press 3x10 @ 45\nLat Pulldown 3x12 @ 140\nPlank 3x60s\n\nDay 2 - Lower\nBack Squat 4x6 @ 225\nRomanian Deadlift 3x8 @ 185\nLeg Curl 3x12 @ 110\nWalking Lunges 2x12 @ 35\nWall Sit 2x60 sec`};
+  const mk=cfg=>{const days=cfg.text?parse(cfg.text):[];const c={id:uid(),created:now-(cfg.created||42)*day,name:cfg.name,goal:cfg.goal||'',notes:cfg.notes||'',trainer:DEMO_TRAINER,programs:days.length?[{id:uid(),name:cfg.prog,days}]:[],units:'lb',...(cfg.extra||{})};C[c.id]=c;
+    (cfg.hist||[]).forEach(([back,di,by,note,bump],k)=>{const d=days[di%days.length];if(!d)return;const st=now-back*day+(7+k)*36e5;const s={id:uid(),cid:c.id,pid:c.programs[0].id,did:d.id,dayName:d.name,date:dkey(st),start:st,end:st+(45+k*3)*6e4,status:'done',by:by||'trainer',notes:note||'',exercises:d.exercises.map(toLive)};
+      s.exercises.forEach(e=>e.sets.forEach(x=>{x.done=true;if(e.type==='time')x.at=x.t||'40';else{x.ar=String(parseInt(x.r)||10);const base=num(x.w);x.aw=base?String(Math.max(5,base+(bump||0))):''}}));X[s.id]=s});
+    (cfg.measures||[]).forEach(([back,weight,waist])=>{const id=uid();M[id]={id,cid:c.id,by:'trainer',date:now-back*day,weight:String(weight),waist:String(waist),notes:''}});
     return c};
-  const a=mk('Jordan Lee','Lose 15 lb and get stronger','Desk job, tight hips. Trains 3x a week.',0,198,{habits:[{id:uid(),name:'10,000 steps'},{id:uid(),name:'8 hours of sleep'}],forms:{checkin:true},pkg:{buys:[{id:uid(),at:now-30*day,n:12,note:'12-pack'}]}});
-  const b=mk('Maria Santos','Return to running after knee rehab','Cleared by PT in November. No deep knee flexion yet.',0,142,{pkg:{buys:[{id:uid(),at:now-30*day,n:6,note:'6-pack'}]}});
-  const c=mk('Chris Patel','Add muscle, bench 225','Loves pressing, skips legs.',0,176,{nutri:{off:false,cal:'2800',p:'180',c:'300',f:'90',water:10,showCal:true}});
-  // nutrition for Chris and habits for Jordan
-  for(let i=0;i<10;i++){const k=dkey(now-i*day);N[c.id]=N[c.id]||{};N[c.id][k]={day:k,water:6+i%4,items:[{id:uid(),name:'Egg, whole, 3 large egg',meal:'Breakfast',cal:215,p:18.9,c:1.1,f:14.3},{id:uid(),name:'Chicken breast, cooked, 8 oz',meal:'Lunch',cal:374,p:70.3,c:0,f:8.2},{id:uid(),name:'White rice, cooked, 2 cup',meal:'Dinner',cal:410,p:8.5,c:88.5,f:0.9},{id:uid(),name:'Whey protein powder, 2 scoop',meal:'Snacks',cal:240,p:48,c:6,f:4}]};
-    N[a.id]=N[a.id]||{};N[a.id][k]={day:k,items:[],water:0,habits:Object.fromEntries(a.habits.filter((h,j)=>(i+j)%3).map(h=>[h.id,1]))}}
+  const hab=(c,names)=>names.map(name=>({id:uid(),name}));
+  const a=mk({name:'Jordan Lee',goal:'Lose 15 lb and get stronger',notes:'Desk job, tight hips. Trains 3x a week. Check-in due this week.',prog:'Full body · fat loss',text:P.jordan,
+    hist:[[30,0],[26,1],[23,0],[19,1],[16,0,'client'],[12,1],[9,0,'trainer','Good depth on goblets. Keep steps up.']],
+    measures:[[35,204,38.5],[21,201,37.8],[9,198.5,37.2]],
+    extra:{habits:[],forms:{checkin:true},nutri:{off:false,cal:'2100',p:'170',c:'190',f:'65',water:8,showCal:true},pkg:{buys:[{id:uid(),at:now-45*day,n:12,note:'12-pack'}]}}});
+  a.habits=hab(a,['10,000 steps','8 hours of sleep','Protein at breakfast']);
+  const b=mk({name:'Maria Santos',goal:'Return to running after knee rehab',notes:'Cleared by PT. No deep knee flexion yet; box squats and bike only.',prog:'Knee-friendly strength',text:P.maria,
+    hist:[[24,0],[20,1],[17,0],[13,1],[10,0],[6,1],[3,0,'trainer','Knee calm after box squats.'],[1,1,'client']],
+    measures:[[28,146,31],[14,144,30.5],[2,142.5,30.2]],
+    extra:{habits:[],forms:{intake:now-5*day,checkin:true},nutri:{off:false,cal:'1900',p:'130',c:'200',f:'60',water:8,showCal:true},pkg:{buys:[{id:uid(),at:now-45*day,n:6,note:'6-pack'}]}}});
+  b.habits=hab(b,['Knee mobility, 10 min','Walk 20 min','Protein at lunch']);
+  const c=mk({name:'Chris Patel',goal:'Add muscle, bench 225',notes:'Loves pressing, skips legs. Leg day is non-negotiable now.',prog:'Upper / Lower · strength',text:P.chris,
+    hist:[[27,0],[24,1],[20,0],[17,1,'client'],[13,0],[10,1],[6,0,'trainer','Bench 185 moved fast.'],[2,1]],
+    measures:[[30,172,32],[16,175,32.2],[3,177.5,32.4]],
+    extra:{habits:[],forms:{checkin:true},nutri:{off:false,cal:'2950',p:'200',c:'340',f:'90',water:10,showCal:true},pkg:{buys:[{id:uid(),at:now-45*day,n:12,note:'12-pack'}]}}});
+  c.habits=hab(c,['Creatine','In bed by 11','Log every meal']);
+  const sam=mk({name:'Sam Ortiz',goal:'',notes:'Joined with QR code. Needs intake review and a first program.',created:1,measures:[],extra:{joined:'qr',forms:{intake:now-day},nutri:{off:false,cal:'',p:'',c:'',f:'',water:8,showCal:true}}});
+  const me=mk({name:DEMO_TRAINER,goal:'Stay strong, train 4x a week',notes:'',prog:'My Upper / Lower',text:P.me,
+    hist:[[12,0,'client'],[9,1,'client'],[5,0,'client'],[2,1,'client']],
+    measures:[[21,186,34],[7,184.5,33.6]],
+    extra:{self:true,habits:[],nutri:{off:false,cal:'2600',p:'190',c:'280',f:'80',water:9,showCal:true}}});
+  me.habits=hab(me,['10,000 steps','Mobility, 10 min']);
+  // Food logs: rotating menus so no two days look identical; habits + water merged in.
+  const item=(name,meal,cal,p,cc,f)=>({id:uid(),name,meal,cal,p,c:cc,f});
+  const MENUS={
+   chris:[
+    [['Egg, whole, 4 large egg','Breakfast',286,25.2,1.4,19],['Oats, dry, 1 cup','Breakfast',307,10.7,54.8,5.3],['Chicken breast, cooked, 8 oz','Lunch',374,70.3,0,8.2],['White rice, cooked, 2 cup','Lunch',410,8.5,88.5,0.9],['Whey protein powder, 2 scoop','Snacks',240,48,6,4],['Ground beef 90% lean, cooked, 8 oz','Dinner',492,59,0,27.2],['Potato, baked, 1 medium','Dinner',161,4.3,36.6,0.2]],
+    [['Greek yogurt, plain nonfat, 1 container','Breakfast',100,17.3,6.1,0.7],['Bagel, plain, 1 bagel','Breakfast',263,10.5,51.5,1.6],['Chicken burrito, 1 burrito','Lunch',650,38.1,64,22.4],['Protein bar, 1 bar','Snacks',200,20,22,6],['Salmon, cooked, 6 oz','Dinner',350,37.4,0,20.4],['White rice, cooked, 1.5 cup','Dinner',308,6.4,66.4,0.7],['Whole milk, 1 cup','Snacks',149,7.7,11.7,8]],
+    [['Egg, whole, 3 large egg','Breakfast',215,18.9,1.1,14.3],['Bread, whole wheat, 2 slice','Breakfast',161,8,27.2,2.2],['Turkey sandwich, 1 sandwich','Lunch',361,26,34.1,11],['Whey protein powder, 2 scoop','Snacks',240,48,6,4],['Pasta, cooked, 2 cup','Dinner',316,11.6,62.2,1.8],['Ground turkey 93% lean, cooked, 8 oz','Dinner',431,58.9,0,20.4],['Banana, 1 medium','Snacks',105,1.3,27,0.4]],
+    [['Oatmeal, cooked with water, 1.5 cup','Breakfast',107,3.8,18,1.7],['Whey protein powder, 1 scoop','Breakfast',120,24,3,2],['Chicken breast, cooked, 10 oz','Lunch',468,87.9,0,10.2],['Sweet potato, baked, 1 medium','Lunch',103,2.3,23.6,0.2],['Greek yogurt, plain 2%, 1 container','Snacks',124,16.8,6.6,3.2],['Steak, sirloin, cooked, 8 oz','Dinner',454,65.8,0,20.4],['Broccoli, cooked, 1 cup','Dinner',55,3.7,11.2,0.6]]],
+   jordan:[
+    [['Egg, whole, 2 large egg','Breakfast',143,12.6,0.7,9.5],['Greek yogurt, plain nonfat, 1 container','Breakfast',100,17.3,6.1,0.7],['Chicken Caesar salad, 1 bowl','Lunch',470,35.1,14.1,28.8],['Apple, 1 medium','Snacks',95,0.5,25.1,0.3],['Salmon, cooked, 5 oz','Dinner',292,31.2,0,17],['Broccoli, cooked, 1 cup','Dinner',55,3.7,11.2,0.6],['Brown rice, cooked, 0.5 cup','Dinner',108,2.2,22.3,0.8]],
+    [['Oatmeal, cooked with water, 1 cup','Breakfast',71,2.5,12,1.5],['Whey protein powder, 1 scoop','Breakfast',120,24,3,2],['Grilled chicken sandwich, 1 sandwich','Lunch',377,30.3,37.3,10.4],['Carrots, 1 medium','Snacks',25,0.6,5.8,0.1],['Ground turkey 93% lean, cooked, 6 oz','Dinner',323,44.2,0,15.3],['Sweet potato, baked, 1 medium','Dinner',103,2.3,23.6,0.2],['Green beans, cooked, 1 cup','Dinner',44,2.4,9.9,0.4]],
+    [['Egg whites, 1 cup','Breakfast',126,26.5,1.7,0.5],['Bread, whole wheat, 1 slice','Breakfast',81,4,13.6,1.1],['Tuna, canned in water, 1 can','Lunch',131,29.4,0,0.9],['Salad greens, 2 cup','Lunch',33,2.4,6.6,0.6],['Protein bar, 1 bar','Snacks',200,20,22,6],['Chicken breast, cooked, 6 oz','Dinner',281,52.7,0,6.1],['Quinoa, cooked, 1 cup','Dinner',222,8.1,39.4,3.6]]],
+   maria:[
+    [['Greek yogurt, plain 2%, 1 container','Breakfast',124,16.8,6.6,3.2],['Blueberries, 1 cup','Breakfast',84,1.1,21.4,0.5],['Chicken breast, cooked, 5 oz','Lunch',234,43.9,0,5.1],['Quinoa, cooked, 0.75 cup','Lunch',167,6.1,29.6,2.7],['Apple, 1 medium','Snacks',95,0.5,25.1,0.3],['Cod, cooked, 6 oz','Dinner',179,39.1,0,1.5],['Broccoli, cooked, 1 cup','Dinner',55,3.7,11.2,0.6]],
+    [['Egg, whole, 2 large egg','Breakfast',143,12.6,0.7,9.5],['Bread, whole wheat, 1 slice','Breakfast',81,4,13.6,1.1],['Lentils, cooked, 1 cup','Lunch',230,17.9,39.9,0.8],['Salad greens, 2 cup','Lunch',33,2.4,6.6,0.6],['Cottage cheese, 2%, 0.5 cup','Snacks',92,11.8,4.6,2.6],['Salmon, cooked, 5 oz','Dinner',292,31.2,0,17],['Green beans, cooked, 1 cup','Dinner',44,2.4,9.9,0.4]],
+    [['Oatmeal, cooked with water, 1 cup','Breakfast',71,2.5,12,1.5],['Whey protein powder, 1 scoop','Breakfast',120,24,3,2],['Turkey deli slices, 4 slice','Lunch',116,19,4.5,2.2],['Bread, whole wheat, 2 slice','Lunch',161,8,27.2,2.2],['Banana, 1 medium','Snacks',105,1.3,27,0.4],['Tofu, firm, 1 cup','Dinner',357,43.1,7,21.6],['Mixed vegetables, cooked, 1 cup','Dinner',118,5.3,23.6,0.4]]],
+   me:[
+    [['Egg, whole, 3 large egg','Breakfast',215,18.9,1.1,14.3],['Oats, dry, 0.5 cup','Breakfast',154,5.3,27.4,2.6],['Chicken breast, cooked, 8 oz','Lunch',374,70.3,0,8.2],['White rice, cooked, 1.5 cup','Lunch',308,6.4,66.4,0.7],['Whey protein powder, 1 scoop','Snacks',120,24,3,2],['Salmon, cooked, 6 oz','Dinner',350,37.4,0,20.4],['Potato, baked, 1 medium','Dinner',161,4.3,36.6,0.2]],
+    [['Greek yogurt, plain nonfat, 1 container','Breakfast',100,17.3,6.1,0.7],['Bagel, plain, 1 bagel','Breakfast',263,10.5,51.5,1.6],['Ground beef 90% lean, cooked, 6 oz','Lunch',369,44.3,0,20.4],['White rice, cooked, 1 cup','Lunch',205,4.2,44.3,0.4],['Protein bar, 1 bar','Snacks',200,20,22,6],['Chicken thigh, cooked, skinless, 6 oz','Dinner',356,44.2,0,18.5],['Broccoli, cooked, 1 cup','Dinner',55,3.7,11.2,0.6]]]};
+  const foodDays=(c,menus,days,water)=>{for(let i=0;i<days;i++){const k=dkey(now-i*day);N[c.id]=N[c.id]||{};const menu=menus[i%menus.length];
+    N[c.id][k]={day:k,water:Math.max(2,water-(i%3)),items:i===0&&menus!==MENUS.me?menu.slice(0,4).map(x=>item(...x)):menu.map(x=>item(...x))}}};
+  foodDays(c,MENUS.chris,14,9);foodDays(a,MENUS.jordan,10,7);foodDays(b,MENUS.maria,8,7);foodDays(me,MENUS.me,4,8);
+  [a,b,c,me].forEach((cc,ci)=>{for(let i=0;i<10;i++){const k=dkey(now-i*day);N[cc.id]=N[cc.id]||{};const d=N[cc.id][k]=N[cc.id][k]||{day:k,items:[],water:5};
+    d.habits=Object.fromEntries((cc.habits||[]).filter((h,j)=>(i+j+ci)%4!==0).map(h=>[h.id,1]))}});
+  // Messages, forms (one pending check-in, one unanswered intake), sample photos.
   const msg=(cid,by,text,back)=>{const id=uid();E[id]={id,cid,kind:'msg',by,text,at:now-back}};
-  msg(a.id,'trainer','Great work Thursday! Keep the steps up this weekend.',2*day);msg(a.id,'client','Thanks! Hips felt way better. Can we add more stretching?',day+3e6);
-  const f=uid();E[f]={id:f,cid:a.id,kind:'form',by:'client',form:'checkin',answers:{energy:4,sleep:3,sore:2,stress:3,wins:'Hit all 3 workouts',ask:'More hip mobility?'},at:now-day};
-  msg(b.id,'client','Knee felt good on the bike today, no pain.',5e6);
-  // plan this week: sessions with you (some timed) and solo workouts
-  const wk=xWeek(now);[[a,[[0,'trainer','07:00'],[2,'solo'],[4,'trainer','07:00']]],[b,[[1,'trainer','18:30'],[3,'trainer','18:30']]],[c,[[0,'solo'],[2,'trainer','12:00'],[5,'solo']]]].forEach(([cc,its])=>{cc.plan={};its.forEach(([d,mode,at],k)=>{const day=cc.programs[0].days[k%cc.programs[0].days.length];const t=wk+d*864e5+(at?(+at.slice(0,2))*36e5:10*36e5);const key=dkey(t);(cc.plan[key]=cc.plan[key]||[]).push({id:uid(),pid:cc.programs[0].id,did:day.id,mode,...(at?{at}:{})});
-    if(t<now-36e5){Object.values(X).filter(x=>x.cid===cc.id&&dkey(x.start)===key).forEach(x=>delete X[x.id]);const sx={id:uid(),cid:cc.id,pid:cc.programs[0].id,did:day.id,dayName:day.name,date:key,start:t,end:t+50*6e4,status:'done',notes:'',by:mode==='solo'?'client':'trainer',exercises:day.exercises.map(toLive)};sx.exercises.forEach(e=>e.sets.forEach(x=>{x.done=true;if(e.type==='time')x.at=x.t||'40';else{x.ar=String(parseInt(x.r)||10);x.aw=x.w||''}}));X[sx.id]=sx}})});
-  const T={};const tid=uid();T[tid]={id:tid,name:'Beginner full body',days:parse(EXAMPLE)};
+  const form=(cid,kind,answers,back)=>{const id=uid();E[id]={id,cid,kind:'form',by:'client',form:kind,answers,at:now-back}};
+  const wk=xWeek(now),thisWk=Math.max(wk+36e5,now-2*36e5);
+  msg(a.id,'trainer','Great work last session. Steps and protein this week, then check in when you can.',10*day);
+  msg(a.id,'client','Work has been brutal, sorry I missed Thursday. Can we move next week to mornings?',5*36e5);
+  form(a.id,'checkin',{energy:3,sleep:2,sore:3,stress:4,weight:'199',wins:'Hit protein 5 days',hard:'Late meetings',ask:'Morning sessions?'},8*day);
+  form(a.id,'intake',{goals:'Lose 15 lb, feel strong again',history:'Ran in college, lifting on and off',injuries:'Tight hips, no injuries',schedule:'Mon/Wed/Fri mornings',sleep:3,stress:4,eating:'Skips breakfast, big dinners'},35*day);
+  msg(b.id,'trainer','Box squats looked smooth. Keep the bike easy and tell me how the knee feels tomorrow.',2*day);
+  msg(b.id,'client','Knee felt good on the bike today, no pain. Walked 25 minutes after.',4*36e5);
+  form(b.id,'checkin',{energy:4,sleep:4,sore:2,stress:2,weight:'142.5',wins:'No knee pain all week',hard:'Want to run already',ask:'When can I jog?'},now-thisWk);
+  msg(c.id,'trainer','Leg day counts even when bench is calling. Protein target is 200g.',3*day);
+  msg(c.id,'client','245 squat moved well. Bench felt easy at 185.',day);
+  form(c.id,'checkin',{energy:5,sleep:4,sore:3,stress:2,weight:'177.5',wins:'Squat PR',hard:'Eating enough',ask:'Add a fourth day?'},now-thisWk);
+  form(c.id,'intake',{goals:'Bench 225, add muscle',history:'Lifting 3 years',injuries:'None',schedule:'Tue/Thu/Sat',sleep:4,stress:2,eating:'Undereats on work days'},38*day);
+  msg(sam.id,'trainer','Welcome, Sam! Fill out the intake form and I will build your first program.',20*36e5);
+  const photo=(cc,back,wt)=>{const id=uid();E[id]={id,cid:cc.id,kind:'photo',by:'client',date:now-back*day,at:now-back*day,hasImg:false,demoPh:initials(cc.name),demoWt:wt}};
+  photo(c,28,'172 lb');photo(c,14,'175 lb');photo(c,2,'177.5 lb');
+  photo(a,30,'204 lb');photo(a,8,'198.5 lb');photo(b,20,'144 lb');photo(me,7,'184.5 lb');
+  // Plan this week. Jordan's past sessions stay missed (inactive + check-in due story).
+  const plans=[[a,[[0,'trainer','07:00'],[2,'solo'],[4,'trainer','07:00']],true],[b,[[1,'trainer','18:30'],[3,'trainer','18:30'],[5,'solo']],false],[c,[[0,'solo'],[2,'trainer','12:00'],[4,'trainer','12:00'],[5,'solo']],false],[me,[[0,'solo'],[1,'solo'],[3,'solo'],[5,'solo']],false]];
+  plans.forEach(([cc,its,missed])=>{cc.plan={};its.forEach(([d,mode,at],k)=>{const pday=cc.programs[0].days[k%cc.programs[0].days.length];const t=wk+d*day+(at?(+at.slice(0,2))*36e5:10*36e5);const key=dkey(t);
+    (cc.plan[key]=cc.plan[key]||[]).push({id:uid(),pid:cc.programs[0].id,did:pday.id,mode,...(at?{at,len:60}:{})});
+    if(!missed&&t<now-36e5&&!Object.values(X).some(x=>x.cid===cc.id&&dkey(x.start)===key)){const sx={id:uid(),cid:cc.id,pid:cc.programs[0].id,did:pday.id,dayName:pday.name,date:key,start:t,end:t+50*6e4,status:'done',notes:'',by:mode==='solo'?'client':'trainer',exercises:pday.exercises.map(toLive)};
+      sx.exercises.forEach(e=>e.sets.forEach(x=>{x.done=true;if(e.type==='time')x.at=x.t||'40';else{x.ar=String(parseInt(x.r)||10);x.aw=x.w||''}}));X[sx.id]=sx}})});
+  // Packages sized so the remaining counts tell the story (Maria low, others healthy).
+  [[a,8],[b,1],[c,7]].forEach(([cc,left])=>{const used=Object.values(X).filter(x=>x.cid===cc.id&&x.status==='done'&&x.by!=='client').length;cc.pkg.buys[0].n=used+left});
+  const T={};[['Beginner full body',P.jordan],['Knee-friendly strength',P.maria],['Upper / Lower',EXAMPLE]].forEach(([name,text])=>{const id=uid();T[id]={id,name,days:parse(text)}});
   return{C,X,M,N,E,T}}
-function demoStart(){const D=demoData();mode='db';S.demo=true;S.uid='demo';S.me='Alex Demo';S.admin=false;S.clients=D.C;S.sessions=D.X;S.measures=D.M;S.nutriAll=D.N;S.entries=D.E;S.templates=D.T;S.access=Object.fromEntries(Object.keys(D.C).map(k=>[k,true]));S.ctok={};S.tset={code:null};OB={};obKey='';S.view='home';S.live=null;render();scrollTo(0,0)}
-const demoBar=()=>S.demo?`<div class="demobar"><span><b>Demo</b> · kept in this tab only</span><button class="btn sm pri" data-a="demoJoin">Sign up</button><button class="btn sm" data-a="demoExit">Exit</button></div>`:'';
+function demoStart(){const D=demoData();mode='db';S.demo=true;S.demoPrev=null;S.uid='demo';S.me=DEMO_TRAINER;S.admin=false;S.clients=D.C;S.sessions=D.X;S.measures=D.M;S.nutriAll=D.N;S.nutri=null;S.entries=D.E;S.templates=D.T;S.access=Object.fromEntries(Object.keys(D.C).map(k=>[k,true]));S.ctok={};
+  S.tset={code:null,settings:{reports:true,msgTpls:['Great work this week. Same time next week?','Quick check-in: how did sleep and soreness feel this week?','Package is running low. Want me to hold your usual times for the next block?']}};
+  Object.keys(D.C).forEach(k=>{try{localStorage.removeItem('trainvo.seent'+k);localStorage.removeItem('trainvo.seenc'+k)}catch(e){}});
+  OB={};obKey='';S.view='home';S.htab='clients';S.live=null;render();scrollTo(0,0)}
+const demoBar=()=>{if(!S.demo)return'';const pv=S.demoPrev&&S.clients[S.demoPrev.cid];
+  return pv?`<div class="demobar"><span><b>Demo preview</b> · viewing as ${esc(pv.name)} · read-only</span><button class="btn sm pri" data-a="demoPrevExit">Back to trainer view</button></div>`
+  :`<div class="demobar"><span><b>Demo</b> · sample clients, kept in this tab only</span><button class="btn sm pri" data-a="demoJoin">Sign up</button><button class="btn sm" data-a="demoExit">Exit</button></div>`};
+function demoQrSheet(){sheet(`<h3>Your QR code <span class="tag">Demo preview</span></h3>
+  <p class="note">This is a sample. With your own account, clients scan your code with their phone camera, type their name, pick a PIN, and show up in your clients automatically.</p>
+  <div class="qrbox">${qrSvg('https://trainvo.app/')}</div><p style="text-align:center;margin:6px 0 0"><b>Sample code: DEMO42</b></p>
+  <p class="note" style="text-align:center">This sample code doesn't join anyone. Your real code can be turned off or replaced anytime, and new joins appear in Needs attention.</p>
+  <div class="row end" style="margin-top:12px"><button class="btn" data-a="mClose">Close</button><button class="btn pri" data-a="demoJoin">Create my account</button></div>`,true)}
+function demoCalSheet(){sheet(`<h3>Calendar feed <span class="tag">Demo preview</span></h3>
+  <p class="note">With your own account, Trainvo gives you a private calendar link. Add it to Apple, Google or Outlook calendar and your "With you" sessions show up there automatically.</p>
+  <p class="note">No link is generated in the demo, and nothing is connected. The real link is private: anyone who has it can see client names and session times, so you can replace it anytime if it leaks.</p>
+  <div class="row end" style="margin-top:12px"><button class="btn" data-a="mClose">Close</button><button class="btn pri" data-a="demoJoin">Create my account</button></div>`,true)}
+function demoPreviewClient(c){if(!c)return;S.demoPrev={cid:c.id,tab:S.tab||'program',view:'client'};mode='client';S.cid=c.id;S.nutri=(S.nutriAll||{})[c.id]||{};S.ctab='train';S.nday=null;S.cwk=null;S.cday=null;closeSheet();go('chome')}
 
 /* ---------- actions ---------- */
 const ij=b=>({i:+b.dataset.i,j:+b.dataset.j});
@@ -2174,7 +2256,7 @@ const A={
     if(!n){toast('Nothing to add');return}saveNutri(d);closeSheet();render();toast(`Added ${n} ${n===1?'food':'foods'}`)},
   attTog:()=>{S.attOpen=S.attOpen===false;render()},
   attGo:b=>{go('client',{cid:b.dataset.id,tab:b.dataset.k})},
-  qrOpen:()=>{if(S.demo){toast('Your QR code is ready once you create an account');return}qrSheet()},
+  qrOpen:()=>{if(S.demo){demoQrSheet();return}qrSheet()},
   qrOn:async()=>{const r=await sb.rpc('set_join_code',{p_on:true,p_reset:false});if(r.error||!r.data||r.data.error){toast("Couldn't turn it on. Check your connection");return}S.tset={...(S.tset||{}),code:r.data.code};ls.set('trainvo.tset.'+S.uid,S.tset);qrSheet()},
   qrReset:async()=>{if(!await ask('Get a new code? The old QR code stops working right away, so reprint or resend it.','New code'))return;const r=await sb.rpc('set_join_code',{p_on:true,p_reset:true});if(r.data&&r.data.code){S.tset={...(S.tset||{}),code:r.data.code};ls.set('trainvo.tset.'+S.uid,S.tset)}qrSheet();toast('New code ready')},
   qrOff:async()=>{if(!await ask('Turn off your QR code? Scanning it will stop working. Clients who already joined stay.','Turn off'))return;await sb.rpc('set_join_code',{p_on:false});S.tset={...(S.tset||{}),code:null};ls.set('trainvo.tset.'+S.uid,S.tset);closeSheet();toast('QR code off')},
@@ -2200,8 +2282,14 @@ const A={
   repCopy:()=>{const c=S.clients[S.repCid];if(c)copyText(reportText(c,monthReport(c,S.repYm)),null,'Report copied. Paste it in a text or email')},
   repImg:()=>{const c=S.clients[S.repCid];if(c)reportImg(c,monthReport(c,S.repYm))},
   demoGo:()=>demoStart(),
-  demoExit:()=>{S.demo=false;demoClear();try{location.reload()}catch(e){}},
-  demoJoin:()=>{S.demo=false;demoClear();mode='out';S.clients={};S.sessions={};S.entries={};S.measures={};S.nutriAll={};S.auth={tab:'trainer',signup:true,email:'',pw:'',name:'',first:'',last:'',trainer:'',amb:false,code:'',pin:'',needPin:false};S.view='home';render();scrollTo(0,0)},
+  demoExit:()=>{S.demo=false;S.demoPrev=null;demoClear();try{location.reload()}catch(e){}},
+  demoJoin:()=>{S.demo=false;S.demoPrev=null;demoClear();mode='out';S.clients={};S.sessions={};S.entries={};S.measures={};S.nutriAll={};S.auth={tab:'trainer',signup:true,email:'',pw:'',name:'',first:'',last:'',trainer:'',amb:false,code:'',pin:'',needPin:false};S.view='home';render();scrollTo(0,0)},
+  demoPrevExit:()=>{const pv=S.demoPrev;S.demoPrev=null;mode='db';S.nutri=null;closeSheet();go('client',{cid:pv?pv.cid:S.cid,tab:pv?pv.tab:'program'})},
+  demoTour:b=>{const by=n=>Object.values(S.clients).find(c=>c.name&&c.name.startsWith(n));const k=b.dataset.k;
+    if(k==='qr'){demoQrSheet();return}
+    const c=by(k==='maria'?'Maria':k==='jordan'?'Jordan':'Chris');if(!c)return;
+    if(k==='preview'){demoPreviewClient(c);return}
+    go('client',{cid:c.id,tab:k==='jordan'?'msgs':'program',open:null})},
   tipX:()=>{ls.set('trainvo.tip.wk',1);render()},
   welcomeX:b=>{ls.set('trainvo.welcome.'+b.dataset.k,1);render()},welcomeGo:b=>{ls.set('trainvo.welcome.'+b.dataset.k,1);render();guideSheet(b.dataset.k)},
   cMenu:()=>{const H=t=>`<p class="mgrp">${t}</p>`,pv=ls.get('trainvo.preview');const set=nativeRows()+(NATIVE?'':'<button type="button" data-a="installHelp">Add Trainvo to your home screen</button>');sheet(`<h3>Options</h3>
@@ -2214,15 +2302,15 @@ const A={
   cOut:async()=>{if(unsaved()&&!await ask(`${unsaved()} changes haven't saved yet. Sign out anyway and lose them?`,'Sign out','d'))return;ls.del(obKey);ls.del(snapKey());ls.del(TKEY);ls.del('trainvo.preview');location.reload()},
   copyMsg:()=>copyText(S.msg,'msgbox','Copied. Paste it in a text'),
   cMsgSend:()=>{const s=S.sessions[S.sumId];const v=(S.cmsg||'').trim();closeSheet();if(!s||!v){return}s.msg=v;s.msgAt=Date.now();saveSession(s,true);render();toast('Sent to your trainer')},
-  tSend:()=>{if(S.demo){toast('Clients can sign in once you create an account');return}const c=cur();const parts=(c.name||'').trim().split(/\s+/);const first=parts[0]||'';const on=S.access?S.access[c.id]!==false:true;
+  tSend:()=>{const c=cur();const parts=(c.name||'').trim().split(/\s+/);const first=parts[0]||'';const on=S.access?S.access[c.id]!==false:true;
     S.msg=`Hi ${first}! You can follow your program and log your own workouts here: ${SITE}\nTap "I'm a client" and sign in with your name: ${c.name}. The first time, you'll pick a 4-digit PIN.`;
-    sheet(`<h3>Client access</h3>${parts.length<2?`<p class="note" style="color:var(--hot)">Add ${esc(first)}'s last name first (tap Edit). Clients sign in with first and last name.</p>`:''}
+    sheet(`<h3>Client access${S.demo?' <span class="tag">Demo preview</span>':''}</h3>${S.demo?'<p class="note">This is exactly what you would text a client. Copying works; access and PIN controls need your own account.</p>':''}${parts.length<2?`<p class="note" style="color:var(--hot)">Add ${esc(first)}'s last name first (tap Edit). Clients sign in with first and last name.</p>`:''}
     <p class="note">${esc(first)} opens Trainvo, taps <b>I'm a client</b> and types <b>${esc(c.name)}</b>. No account needed. They see their program and your last weights, and can log workouts on their own. Their goal and your notes stay private.</p>
     <textarea id="msgbox" readonly style="min-height:110px">${esc(S.msg)}</textarea>
     <button class="btn" style="width:100%;margin-top:12px" data-a="preview">See what ${esc(first)} sees</button>
-    <div class="pick" style="margin-top:10px"><button type="button" data-a="tResetPin">Reset ${esc(first)}'s PIN<small>For a forgotten PIN. Signs them out on every device; they create a new PIN next sign-in.</small></button></div>
-    <div class="row" style="margin-top:12px"><button class="btn ${on?'':'pri'}" data-a="tAccess">${on?'Turn off access':'Turn on access'}</button><span style="flex:1"></span><button class="btn" data-a="mClose">Done</button><button class="btn pri" data-a="copyMsg">Copy invite</button></div>`)},
-  preview:async()=>{const c=cur();if(unsaved()){toast('Wait until everything says Saved');return}
+    <div class="pick" style="margin-top:10px"><button type="button" data-a="tResetPin" ${S.demo?'disabled':''}>Reset ${esc(first)}'s PIN<small>${S.demo?'Available with your own account.':'For a forgotten PIN. Signs them out on every device; they create a new PIN next sign-in.'}</small></button></div>
+    <div class="row" style="margin-top:12px"><button class="btn ${on?'':'pri'}" data-a="tAccess" ${S.demo?'disabled':''}>${on?'Turn off access':'Turn on access'}</button><span style="flex:1"></span><button class="btn" data-a="mClose">Done</button><button class="btn pri" data-a="copyMsg">Copy invite</button></div>`)},
+  preview:async()=>{const c=cur();if(S.demo){demoPreviewClient(c);return}if(unsaved()){toast('Wait until everything says Saved');return}
     if(!(S.ctok&&S.ctok[c.id])){try{await loadTrainer()}catch(e){}}const t=S.ctok&&S.ctok[c.id];if(!t){toast("Couldn't reach the server. Try again in a moment");return}
     if(!await ask(`Open the client view as ${c.name}? Workouts you log there count as ${c.name.split(' ')[0]}'s solo workouts. Tap Options, then Back to trainer view, to return.`,'Open client view'))return;
     ls.set('trainvo.preview',1);try{localStorage.setItem(TKEY,t)}catch(e){}location.reload()},
@@ -2463,9 +2551,15 @@ function applyPick(t){const P=S.pick,s=S.live;
   else{const n=toLive(t);if(!n.sets.length)n.sets=[{r:'10',w:'',t:'',ar:'',aw:'',at:'',done:false}];s.exercises.push(n);toast('Added '+n.name)}
   S.cd=null;S.pick=null;closeSheet();saveSession(s);render();if(P.mode==='add')setTimeout(()=>{const l=[...document.querySelectorAll('.wx')].pop();l&&l.scrollIntoView({block:'center'})},30)}
 
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const f=A[b.dataset.a];if(f){e.preventDefault();f(b,e)}});
-document.addEventListener('submit',e=>{e.preventDefault();const f=A[e.target.dataset.s];f&&f(e.target)});
-function onField(e){const el=e.target,f=el.dataset.f;if(!f)return;const v=el.value,i=+el.dataset.i,j=+el.dataset.j;
+const PREV_OK=new Set(['cTab','cDay','cWk','nDay','howDay','howTo','mClose','guide','guideWho','privacy','formView','photoView','photoCompare','repOpen','repNav','demoPrevExit','demoJoin','demoExit','cMenu','installHelp','welcomeGo','guideWho']);
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;
+  if(S.demoPrev&&!PREV_OK.has(b.dataset.a)){e.preventDefault();closeSheet();
+    if(b.dataset.a==='formOpen')formPreviewSheet(b.dataset.k);
+    else toast('Read-only demo preview. Back to trainer view to make changes.');
+    return}
+  const f=A[b.dataset.a];if(f){e.preventDefault();f(b,e)}});
+document.addEventListener('submit',e=>{e.preventDefault();if(S.demoPrev){toast('Read-only demo preview. Back to trainer view to make changes.');return}const f=A[e.target.dataset.s];f&&f(e.target)});
+function onField(e){if(S.demoPrev)return;const el=e.target,f=el.dataset.f;if(!f)return;const v=el.value,i=+el.dataset.i,j=+el.dataset.j;
   switch(f){
     case'q':{S.q=v;const l=document.getElementById('clist');if(l)l.innerHTML=clientCards();break}
     case'smName':S.smName=v;break;
@@ -2530,7 +2624,7 @@ function onField(e){const el=e.target,f=el.dataset.f;if(!f)return;const v=el.val
     case'pkn':S.pick.n=v;break;
   }}
 document.addEventListener('input',onField);
-document.addEventListener('change',e=>{if(e.target.id==='photoIn'){photoAdd(e.target);return}if(e.target.dataset.f==='pkgVis'){A.pkgVis(e.target);return}if(e.target.dataset.f==='ptime'){A.ptime(e.target);return}if(e.target.dataset.f==='plen'){A.plen(e.target);return}if(e.target.dataset.f==='nfsave'){S.nf.save=e.target.checked;return}if(e.target.dataset.f==='hsdone'){onField(e);return}if(e.target.dataset.f==='st'||e.target.dataset.f==='at'){const t=toSec(e.target.value);if(t!==e.target.value){e.target.value=t;onField({target:e.target,type:'input'})}}if(e.target.dataset.f==='erest'){onField(e);return}const f=e.target.dataset.f;if(['itarget','nunit','vlfood','vlunit','plenNew','prep','fqType','formDay','ptimeNew'].includes(f))onField(e)});
+document.addEventListener('change',e=>{if(S.demoPrev){if(e.target.id==='photoIn')toast('Read-only demo preview. Back to trainer view to make changes.');return}if(e.target.id==='photoIn'){photoAdd(e.target);return}if(e.target.dataset.f==='pkgVis'){A.pkgVis(e.target);return}if(e.target.dataset.f==='ptime'){A.ptime(e.target);return}if(e.target.dataset.f==='plen'){A.plen(e.target);return}if(e.target.dataset.f==='nfsave'){S.nf.save=e.target.checked;return}if(e.target.dataset.f==='hsdone'){onField(e);return}if(e.target.dataset.f==='st'||e.target.dataset.f==='at'){const t=toSec(e.target.value);if(t!==e.target.value){e.target.value=t;onField({target:e.target,type:'input'})}}if(e.target.dataset.f==='erest'){onField(e);return}const f=e.target.dataset.f;if(['itarget','nunit','vlfood','vlunit','plenNew','prep','fqType','formDay','ptimeNew'].includes(f))onField(e)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.hidden)closeSheet()});
 boot();
 const APP_VER=(document.querySelector('meta[name=trainvo-version]')||{}).content||'';
