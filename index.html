@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Trainvo</title>
-<meta name="trainvo-version" content="2026-12-21.1">
+<meta name="trainvo-version" content="2026-12-21.2">
 <script>try{var _th=localStorage.getItem('trainvo.theme');document.documentElement.dataset.theme=(_th==='light'||_th==='dark'||_th==='system')?_th:'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1a32c9">
@@ -377,14 +377,15 @@ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#to
 const themePref=()=>{try{const t=localStorage.getItem('trainvo.theme');return['light','dark','system'].includes(t)?t:'dark'}catch(e){return'dark'}};
 function applyTheme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem('trainvo.theme',t)}catch(e){}const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#f3f4f7':'#1a32c9'}
 const themeRow=()=>`<div style="padding:4px 2px"><b>Theme</b><small style="display:block;color:var(--mute)">On this device. Dark is the default.</small><div class="seg" style="margin-top:8px">${[['dark','Dark'],['light','Light'],['system','System']].map(([k,l])=>`<button type="button" class="${themePref()===k?'on':''}" data-a="themeSet" data-k="${k}">${l}</button>`).join('')}</div></div>`;
-function whatsNewSheet(){sheet(`<h3>What's new</h3><p class="note">Trainvo version ${esc(APP_VER)}</p><ul style="margin:8px 0;padding-inline-start:20px;display:grid;gap:8px">
+const WHATS_NEW_VER='2026-12-21.1';
+function whatsNewSheet(){sheet(`<h3>What's new</h3><p class="note">Trainvo version ${esc(APP_VER)} · Patch .2 fixes demo dates, template search and the share-image preview.</p><ul style="margin:8px 0;padding-inline-start:20px;display:grid;gap:8px">
 <li><b>Progress:</b> personal-record timeline, adherence at a glance, and compare any two progress photos.</li>
 <li><b>Planning:</b> time and length when you plan, repeat weekly, copy a week forward, template search and previews.</li>
 <li><b>Forms and messages:</b> preview and customize intake/check-in questions, check-in day, and message templates.</li>
 <li><b>Nutrition:</b> portion shortcuts, frequent foods first, and a suggested target that explains what it needs.</li>
 <li><b>Everyday fixes:</b> planned vs done markers, history editing, share preview, light/dark theme, keyboard shortcuts (press ?), and clearer offline sync status.</li></ul>
 <div class="row end" style="margin-top:14px"><button class="btn pri" data-a="whatsNewX">Got it</button></div>`,true)}
-function maybeWhatsNew(){if(S.demo||S.demoPrev||!APP_VER||!['db','client'].includes(mode))return;if(!['home','chome','client'].includes(S.view))return;try{if(localStorage.getItem('trainvo.whatsnew')===APP_VER)return}catch(e){return}
+function maybeWhatsNew(){if(S.demo||S.demoPrev||!APP_VER||!['db','client'].includes(mode))return;if(!['home','chome','client'].includes(S.view))return;try{const seen=localStorage.getItem('trainvo.whatsnew');if(seen===WHATS_NEW_VER||seen===APP_VER)return}catch(e){return}
   setTimeout(()=>{if(modal.hidden&&!S.demo&&!S.demoPrev)whatsNewSheet()},600)}
 
 /* ---------- storage (Supabase + offline outbox) ---------- */
@@ -655,8 +656,18 @@ function findDay(c,pid,did){for(const p of c.programs||[]){if(pid&&p.id!==pid)co
 const planOf=(c,k)=>(c.plan&&c.plan[k])||[];
 const wkKey=w=>'wk-'+dkey(w);
 const keyMs=k=>new Date((k.startsWith('wk-')?k.slice(3):k)+'T12:00').getTime();
-function itemState(c,k,it){const w=xWeek(keyMs(k));if(k.startsWith('wk-')){const done=Object.values(S.sessions).some(s=>s.cid===c.id&&s.status==='done'&&it.did&&s.did===it.did&&xWeek(s.start)===w);return done?'done':w+7*864e5<=xWeek(Date.now())?'missed':''}const done=Object.values(S.sessions).some(s=>s.cid===c.id&&s.status==='done'&&it.did&&s.did===it.did&&xWeek(s.start)===w);
-  return done?'done':k<dkey(Date.now())?'missed':''}
+function itemState(c,k,it){const w=xWeek(keyMs(k)),now=Date.now(),tk=dkey(now);
+  if(!it.did)return k.startsWith('wk-')?(w+7*864e5<=xWeek(now)?'missed':''):(k<tk?'missed':'');
+  // Match completions to planned occurrences one-to-one: a session fills the
+  // earliest unfilled plan for that workout dated on/before the session day
+  // (anytime-this-week plans fill after dated ones). A future plan can never
+  // show done from an earlier same-week session.
+  const plans=[];Object.entries(c.plan||{}).forEach(([pk,items])=>{if(xWeek(keyMs(pk))!==w)return;(items||[]).forEach(x=>{if(x.did===it.did)plans.push({id:x.id,k:pk,any:pk.startsWith('wk-')})})});
+  plans.sort((a,b)=>(a.any-b.any)||a.k.localeCompare(b.k));
+  const doneIds=new Set();Object.values(S.sessions).filter(x=>x.cid===c.id&&x.status==='done'&&x.did===it.did&&x.start<=now&&xWeek(x.start)===w)
+    .sort((a,b)=>a.start-b.start).forEach(x=>{const sk=dkey(x.start);const pl=plans.find(y=>!doneIds.has(y.id)&&(y.any||y.k<=sk));if(pl)doneIds.add(pl.id)});
+  if(doneIds.has(it.id))return'done';
+  return k.startsWith('wk-')?(w+7*864e5<=xWeek(now)?'missed':''):(k<tk?'missed':'')}
 const wkLabel=w=>`${fShort(w)} - ${fShort(w+6*864e5)}`;
 const wkNav=()=>`<div class="wkn"><button class="btn sm" data-a="wkNav" data-k="-1" aria-label="Previous week">‹</button><b>${xWeek(Date.now())===wk0()?'This week':esc(wkLabel(wk0()))}</b><button class="btn sm" data-a="wkNav" data-k="1" aria-label="Next week">›</button></div>`;
 function weekTab(c){const w=wk0(),tk=dkey(Date.now());
@@ -883,9 +894,9 @@ function tplList(){const q=S.tplq||'';const ts=Object.values(S.templates||{}).so
   const sts=STARTERS.filter(t=>tplMatch({...t,days:starterDays(t)},q));
   return`${ts.length?'<div class="days">'+ts.map(t=>`<article class="day"><div class="dh"><h4>${esc(t.name)}</h4><span>${plur(t.days.length,'day')}</span></div>
   <div class="tdays">${t.days.map(d=>`<button type="button" class="tday" data-a="tplDay" data-id="${esc(t.id)}" data-d="${esc(d.id)}">${esc(d.name)}<small>${plur(d.exercises.length,'exercise')} · Edit</small></button>`).join('')}<button type="button" class="tday add" data-a="tplAddDay" data-id="${esc(t.id)}">+ Add day</button></div>
-  <div class="row" style="flex-wrap:wrap"><button class="btn sm pri" data-a="tplUseOne" data-id="${esc(t.id)}">Use</button><button class="btn sm" data-a="tplPreview" data-id="${esc(t.id)}">See exercises</button><button class="btn sm" data-a="tplDup" data-id="${esc(t.id)}">Duplicate</button><button class="btn sm" data-a="tplRename" data-id="${esc(t.id)}">Rename</button><button class="link danger" data-a="tplDel" data-id="${esc(t.id)}">Delete</button></div></article>`).join('')+'</div>':q?'<p class="note">No templates match that search.</p>':'<p class="note">No templates of your own yet. Tap <b>+ New template</b> to build one exercise by exercise, paste or type one, or save one from a client\'s program with <b>Save as template</b>. Then give it to any client with <b>Use</b>.</p>'}
-  <details class="stdd"${q?' open':''}><summary>Trainvo programs <span class="stc">${sts.length} ready-made</span></summary><p class="note">Ready-made programs to start from. Give one to a client with <b>+ Add workout</b>, then <b>Use a template</b>, on their Program tab, or save a copy here to edit.</p>
-  <div class="days">${sts.map(t=>{const ds=starterDays(t);return`<article class="day"><div class="dh"><h4>${esc(t.name)}</h4><span>${plur(ds.length,'day')}</span></div><p class="note">${esc(t.desc)}</p><div class="row"><button class="btn sm" data-a="stView" data-id="${t.id}">See exercises</button><button class="btn sm" data-a="stCopy" data-id="${t.id}">Save a copy</button></div></article>`}).join('')||'<p class="note">No Trainvo programs match that search.</p>'}</div></details>`}
+  <div class="row" style="flex-wrap:wrap"><button class="btn sm pri" data-a="tplUseOne" data-id="${esc(t.id)}">Use</button><button class="btn sm" data-a="tplPreview" data-id="${esc(t.id)}">See exercises</button><button class="btn sm" data-a="tplDup" data-id="${esc(t.id)}">Duplicate</button><button class="btn sm" data-a="tplRename" data-id="${esc(t.id)}">Rename</button><button class="link danger" data-a="tplDel" data-id="${esc(t.id)}">Delete</button></div></article>`).join('')+'</div>':q?'<p class="note">No templates of your own match that search.</p>':'<p class="note">No templates of your own yet. Tap <b>+ New template</b> to build one exercise by exercise, paste or type one, or save one from a client\'s program with <b>Save as template</b>. Then give it to any client with <b>Use</b>.</p>'}
+  ${q&&!sts.length?'<p class="note">No Trainvo programs match that search.</p>':`<details class="stdd"${q?' open':''}><summary>Trainvo programs <span class="stc">${q?sts.length+' of '+STARTERS.length+' match':sts.length+' ready-made'}</span></summary><p class="note">Ready-made programs to start from. Give one to a client with <b>+ Add workout</b>, then <b>Use a template</b>, on their Program tab, or save a copy here to edit.</p>
+  <div class="days">${sts.map(t=>{const ds=starterDays(t);return`<article class="day"><div class="dh"><h4>${esc(t.name)}</h4><span>${plur(ds.length,'day')}</span></div><p class="note">${esc(t.desc)}</p><div class="row"><button class="btn sm" data-a="stView" data-id="${t.id}">See exercises</button><button class="btn sm" data-a="stCopy" data-id="${t.id}">Save a copy</button></div></article>`}).join('')}</div></details>`}`}
 function tplView(){return`<div class="row" style="margin:12px 0;flex-wrap:wrap"><button class="btn pri" data-a="tplBlank">+ New template</button><button class="btn" data-a="tplType">Type one</button><button class="btn" data-a="tplNew">Paste one</button></div>
   <div class="searchrow"><input type="search" placeholder="Search templates and exercises" value="${esc(S.tplq||'')}" data-f="tplq" aria-label="Search templates" autocomplete="off"><button type="button" class="btn sm" data-a="qClear" data-k="tplq" aria-label="Clear template search">✕</button></div>
   <div id="tpllist" style="margin-top:12px">${tplList()}</div>`}
@@ -1848,7 +1859,7 @@ function demoData(){const day=864e5,now=Date.now();const C={},X={},M={},N={},E={
    chris:`Day 1 - Upper strength\nBench Press 4x6 @ 185\nBarbell Row 4x8 @ 155\nDB Shoulder Press 3x10 @ 50\nLat Pulldown 3x10 @ 160\nIncline DB Press 3x10 @ 65\n\nDay 2 - Lower strength\nBack Squat 4x5 @ 245\nRomanian Deadlift 3x8 @ 205\nLeg Press 3x10 @ 360\nWalking Lunges 2x12 @ 40\nStanding Calf Raise 4x12 @ 180`,
    me:`Day 1 - Upper\nBench Press 4x8 @ 165\nSeated Cable Row 4x10 @ 140\nDB Shoulder Press 3x10 @ 45\nLat Pulldown 3x12 @ 140\nPlank 3x60s\n\nDay 2 - Lower\nBack Squat 4x6 @ 225\nRomanian Deadlift 3x8 @ 185\nLeg Curl 3x12 @ 110\nWalking Lunges 2x12 @ 35\nWall Sit 2x60 sec`};
   const mk=cfg=>{const days=cfg.text?parse(cfg.text):[];const c={id:uid(),created:now-(cfg.created||42)*day,name:cfg.name,goal:cfg.goal||'',notes:cfg.notes||'',trainer:DEMO_TRAINER,programs:days.length?[{id:uid(),name:cfg.prog,days}]:[],units:'lb',...(cfg.extra||{})};C[c.id]=c;
-    (cfg.hist||[]).forEach(([back,di,by,note,bump],k)=>{const d=days[di%days.length];if(!d)return;const st=now-back*day+(7+k)*36e5;const s={id:uid(),cid:c.id,pid:c.programs[0].id,did:d.id,dayName:d.name,date:dkey(st),start:st,end:st+(45+k*3)*6e4,status:'done',by:by||'trainer',notes:note||'',exercises:d.exercises.map(toLive)};
+    (cfg.hist||[]).forEach(([back,di,by,note,bump],k)=>{const d=days[di%days.length];if(!d)return;const sd=new Date(now);sd.setDate(sd.getDate()-back);sd.setHours(7+(k%12),0,0,0);const st=Math.min(sd.getTime(),now-36e5);const s={id:uid(),cid:c.id,pid:c.programs[0].id,did:d.id,dayName:d.name,date:dkey(st),start:st,end:st+(45+k*3)*6e4,status:'done',by:by||'trainer',notes:note||'',exercises:d.exercises.map(toLive)};
       s.exercises.forEach(e=>e.sets.forEach(x=>{x.done=true;if(e.type==='time')x.at=x.t||'40';else{x.ar=String(parseInt(x.r)||10);const base=num(x.w);x.aw=base?String(Math.max(5,base+(bump||0))):''}}));X[s.id]=s});
     (cfg.measures||[]).forEach(([back,weight,waist])=>{const id=uid();M[id]={id,cid:c.id,by:'trainer',date:now-back*day,weight:String(weight),waist:String(waist),notes:''}});
     return c};
@@ -1919,7 +1930,7 @@ function demoData(){const day=864e5,now=Date.now();const C={},X={},M={},N={},E={
   photo(a,30,'204 lb');photo(a,8,'198.5 lb');photo(b,20,'144 lb');photo(me,7,'184.5 lb');
   // Plan this week. Jordan's past sessions stay missed (inactive + check-in due story).
   const plans=[[a,[[0,'trainer','07:00'],[2,'solo'],[4,'trainer','07:00']],true],[b,[[1,'trainer','18:30'],[3,'trainer','18:30'],[5,'solo']],false],[c,[[0,'solo'],[2,'trainer','12:00'],[4,'trainer','12:00'],[5,'solo']],false],[me,[[0,'solo'],[1,'solo'],[3,'solo'],[5,'solo']],false]];
-  plans.forEach(([cc,its,missed])=>{cc.plan={};its.forEach(([d,mode,at],k)=>{const pday=cc.programs[0].days[k%cc.programs[0].days.length];const t=wk+d*day+(at?(+at.slice(0,2))*36e5:10*36e5);const key=dkey(t);
+  plans.forEach(([cc,its,missed])=>{cc.plan={};its.forEach(([d,mode,at],k)=>{const pday=cc.programs[0].days[k%cc.programs[0].days.length];const td=new Date(wk);td.setDate(td.getDate()+d);td.setHours(at?+at.slice(0,2):10,at?+at.slice(3,5):0,0,0);const t=td.getTime();const key=dkey(t);
     (cc.plan[key]=cc.plan[key]||[]).push({id:uid(),pid:cc.programs[0].id,did:pday.id,mode,...(at?{at,len:60}:{})});
     if(!missed&&t<now-36e5&&!Object.values(X).some(x=>x.cid===cc.id&&dkey(x.start)===key)){const sx={id:uid(),cid:cc.id,pid:cc.programs[0].id,did:pday.id,dayName:pday.name,date:key,start:t,end:t+50*6e4,status:'done',notes:'',by:mode==='solo'?'client':'trainer',exercises:pday.exercises.map(toLive)};
       sx.exercises.forEach(e=>e.sets.forEach(x=>{x.done=true;if(e.type==='time')x.at=x.t||'40';else{x.ar=String(parseInt(x.r)||10);x.aw=x.w||''}}));X[sx.id]=sx}})});
@@ -2437,7 +2448,7 @@ const A={
   xlAll:()=>{const list=sorted().map(c=>({c,ss:doneSessions(c.id).slice().reverse()}));if(!list.length)return;exportXL(list,'Clients training tracker '+today())},
   themeSet:b=>{applyTheme(b.dataset.k);document.querySelectorAll('[data-a=themeSet]').forEach(x=>x.classList.toggle('on',x.dataset.k===b.dataset.k));toast(b.dataset.k==='system'?'Theme follows your device':'Theme: '+b.dataset.k)},
   whatsNew:()=>whatsNewSheet(),
-  whatsNewX:()=>{try{localStorage.setItem('trainvo.whatsnew',APP_VER)}catch(e){}closeSheet()},
+  whatsNewX:()=>{try{localStorage.setItem('trainvo.whatsnew',WHATS_NEW_VER)}catch(e){}closeSheet()},
   keysHelp:()=>sheet(`<h3>Keyboard shortcuts</h3><table class="keys"><tbody>
   <tr><td><kbd>/</kbd></td><td>Jump to search on this screen</td></tr>
   <tr><td><kbd>1</kbd>–<kbd>7</kbd></td><td>Switch tabs, left to right</td></tr>
@@ -2501,7 +2512,7 @@ async function shareWorkout(s){const c=S.clients[s.cid]||{};const u=wUnit(c);con
   const blob=await new Promise(r=>cv.toBlob(r,'image/png'));if(!blob)return toast("Couldn't make the image");const name='Trainvo workout.png';
   if(S._share&&S._share.url)URL.revokeObjectURL(S._share.url);
   S._share={blob,name,sid:s.id,url:URL.createObjectURL(blob)};
-  sheet(`<h3>Share image</h3><p class="note">This is exactly what will be shared or saved.</p><img src="${S._share.url}" alt="Workout summary image preview" style="width:100%;border-radius:14px;display:block"><div class="row end" style="margin-top:14px;flex-wrap:wrap"><button class="btn" data-a="shareBack">Back</button><button class="btn pri" data-a="shareImgGo">Share / save image</button></div>`,true)}
+  sheet(`<h3>Share image</h3><p class="note">This is exactly what will be shared or saved.</p><img src="${S._share.url}" alt="Workout summary image preview" style="display:block;width:auto;max-width:100%;max-height:52vh;max-height:52dvh;object-fit:contain;margin:0 auto;border-radius:14px"><div class="row end" style="position:sticky;bottom:-28px;background:var(--card);margin:14px 0 -28px;padding:12px 0 28px;flex-wrap:wrap"><button class="btn" data-a="shareBack">Back</button><button class="btn pri" data-a="shareImgGo">Share / save image</button></div>`,true)}
 function summary(s){const k=counts(s);let vol=0;s.exercises.forEach(e=>{if(e.type!=='time')e.sets.forEach(x=>{if(work(x))vol+=num(x.aw)*num(x.ar)})});
   const b=bests(s);const c=S.clients[s.cid]||{};const tn=c.trainer?c.trainer.split(' ')[0]:'your trainer';S.sumId=s.id;
   S.msg=`${(c.name||'').split(' ')[0]}, great work today! ${s.dayName}: ${k.d} ${k.d===1?'set':'sets'} in ${fDur((s.end||Date.now())-s.start)}.`+(b.length?` New bests: ${b.map(x=>`${x.name} ${x.now} ${x.u}`).join(', ')}.`:'');
