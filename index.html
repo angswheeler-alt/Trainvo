@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Trainvo</title>
-<meta name="trainvo-version" content="2026-12-21.2">
+<meta name="trainvo-version" content="2026-12-21.3">
 <script>try{var _th=localStorage.getItem('trainvo.theme');document.documentElement.dataset.theme=(_th==='light'||_th==='dark'||_th==='system')?_th:'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1a32c9">
@@ -378,7 +378,7 @@ const themePref=()=>{try{const t=localStorage.getItem('trainvo.theme');return['l
 function applyTheme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem('trainvo.theme',t)}catch(e){}const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#f3f4f7':'#1a32c9'}
 const themeRow=()=>`<div style="padding:4px 2px"><b>Theme</b><small style="display:block;color:var(--mute)">On this device. Dark is the default.</small><div class="seg" style="margin-top:8px">${[['dark','Dark'],['light','Light'],['system','System']].map(([k,l])=>`<button type="button" class="${themePref()===k?'on':''}" data-a="themeSet" data-k="${k}">${l}</button>`).join('')}</div></div>`;
 const WHATS_NEW_VER='2026-12-21.1';
-function whatsNewSheet(){sheet(`<h3>What's new</h3><p class="note">Trainvo version ${esc(APP_VER)} · Patch .2 fixes demo dates, template search and the share-image preview.</p><ul style="margin:8px 0;padding-inline-start:20px;display:grid;gap:8px">
+function whatsNewSheet(){sheet(`<h3>What's new</h3><p class="note">Trainvo version ${esc(APP_VER)} · Patch .3 hardens offline saving so ticks and settings can't be lost, and fixes privacy wording.</p><ul style="margin:8px 0;padding-inline-start:20px;display:grid;gap:8px">
 <li><b>Progress:</b> personal-record timeline, adherence at a glance, and compare any two progress photos.</li>
 <li><b>Planning:</b> time and length when you plan, repeat weekly, copy a week forward, template search and previews.</li>
 <li><b>Forms and messages:</b> preview and customize intake/check-in questions, check-in day, and message templates.</li>
@@ -395,11 +395,18 @@ let sb=null;try{sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSess
 const TKEY='trainvo.ctoken';
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 const ctoken=()=>{try{return localStorage.getItem(TKEY)}catch(e){return null}};
-let OB={},obKey='',flushing=false,retryT=null,retryN=0,timers={},offline=false;
+let OB={},obKey='',flushing=false,retryT=null,retryN=0,timers={},pending={},offline=false;
 const ident=()=>mode==='db'?'t_'+S.uid:mode==='client'?'c_'+(ctoken()||'').slice(0,12):'';
 function obLoad(){obKey='trainvo.outbox.'+ident();OB=ls.get(obKey)||{}}
-function obSave(){if(obKey&&!ls.set(obKey,OB))toast('Phone storage is full. Stay on wifi until this saves.')}
-const unsaved=()=>Object.keys(OB).length;
+function obSave(){if(!obKey)return true;if(ls.set(obKey,OB))return true;
+  // Quota (usually a queued photo): persist everything except image payloads so other ops survive a refresh.
+  const slim={};Object.entries(OB).forEach(([k,o])=>{slim[k]=o&&o.img?{...o,img:null,noImg:1}:o});
+  if(ls.set(obKey,slim)){if(!obSave.warned){obSave.warned=1;toast('Storage is full: a queued photo may not sync after a refresh. Stay on wifi until it saves.')}return false}
+  toast('Phone storage is full. Stay on wifi until this saves.');return false}
+const unsaved=()=>Object.keys(OB).length+Object.keys(pending).length;
+const pendKey=()=>'trainvo.pending.'+ident();
+function pendSave(){if(S.demo||!ident())return;const m={};Object.keys(pending).forEach(id=>{if(S.sessions[id])m[id]=cl(S.sessions[id])});ls.set(pendKey(),m)}
+function flushPending(){Object.keys(pending).forEach(id=>{const go=pending[id];delete pending[id];clearTimeout(timers[id]);go()});if(!S.demo&&ident())ls.del(pendKey())}
 function setSync(){const n=unsaved();const off=!navigator.onLine||offline;const t=S.demo?'Demo':!n?'Saved':flushing?'Saving…':off?`Offline · ${n} will sync`:`${n} unsaved · retrying`;document.querySelectorAll('.sync').forEach(el=>{el.textContent=t;el.classList.toggle('warn',n>0&&!flushing)})}
 function enqueue(k,op){if(S.demo)return;delete OB[k];OB[k]=op;obSave();setSync();flush()}
 function runOp(o){switch(o.t){
@@ -422,36 +429,41 @@ function runOp(o){switch(o.t){
   case'e':return sb.from('entries').upsert({id:o.id,client_id:o.cid,kind:o.kind,data:o.data,by:'trainer',...(o.img?{img:o.img}:{})});
   case'de':return sb.from('entries').delete().eq('id',o.id);
   case'ce':return sb.rpc('client_save_entry',{p_token:o.tok,p_e:o.data,p_img:o.img||null});
-  case'cde':return sb.rpc('client_delete_entry',{p_token:o.tok,p_id:o.id})}}
-async function flush(){if(flushing||!sb||!unsaved())return;flushing=true;setSync();let fail=0;
+  case'cde':return sb.rpc('client_delete_entry',{p_token:o.tok,p_id:o.id});
+  case'tset':return sb.from('trainers').update({settings:o.data}).eq('id',o.uid)}}
+async function flush(){if(flushing||!sb||!Object.keys(OB).length)return;flushing=true;setSync();let fail=0,dropped=0;
   for(const k of Object.keys(OB)){const o=OB[k];if(!o)continue;
     try{const r=await runOp(o);
       if(r&&r.error)throw r.error;
-      if(r&&r.data&&r.data.error){if(['forbidden','not_found','bad','too_big'].includes(r.data.error)){if(OB[k]===o)delete OB[k];console.warn('dropped',k,r.data.error);continue}throw new Error(r.data.error)}
+      if(r&&r.data&&r.data.error){if(['forbidden','not_found','bad','too_big'].includes(r.data.error)){if(OB[k]===o){delete OB[k];dropped++}console.warn('dropped',k,r.data.error);continue}throw new Error(r.data.error)}
       if(OB[k]===o)delete OB[k]}
     catch(e){fail++;console.warn('save failed',k,e)}}
-  obSave();flushing=false;offline=fail>0;if(!fail&&unsaved()&&(flush.pass=(flush.pass||0)+1)<5)return flush();flush.pass=0;setSync();
+  obSave();flushing=false;offline=fail>0;if(dropped)toast(dropped===1?'One saved change could not be accepted by the server and was discarded. Check it and re-enter if needed.':dropped+' saved changes could not be accepted by the server and were discarded. Check them and re-enter if needed.');if(!fail&&unsaved()&&(flush.pass=(flush.pass||0)+1)<5)return flush();flush.pass=0;setSync();
   clearTimeout(retryT);if(unsaved()){retryN=Math.min(retryN+1,6);retryT=setTimeout(flush,[3,5,10,20,30,60][retryN-1]*1000)}else retryN=0}
 window.addEventListener('online',()=>{retryN=0;offline=false;setSync();if(unsaved())toast('Back online. Syncing your changes');flush()});
 window.addEventListener('offline',()=>{offline=true;setSync();if(unsaved())toast('Offline. Changes are saved on this device and will sync')});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&unsaved())flush()});
-window.addEventListener('beforeunload',e=>{if(unsaved()){e.preventDefault();e.returnValue=''}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){flushPending();snap()}else if(unsaved())flush()});
+window.addEventListener('pagehide',()=>{flushPending();snap()});
+window.addEventListener('beforeunload',e=>{flushPending();if(Object.keys(OB).length&&(!navigator.onLine||offline)){e.preventDefault();e.returnValue=''}});
 function saveClient(c){S.clients[c.id]=c;if(mode==='db')enqueue('c'+c.id,{t:'c',id:c.id,data:cl(c)})}
 function delClient(id){delete S.clients[id];if(mode==='db'){delete OB['c'+id];enqueue('c'+id,{t:'dc',id})}}
-function saveSession(s,now){S.sessions[s.id]=s;clearTimeout(timers[s.id]);const go=()=>{const v=S.sessions[s.id];if(!v)return;const d=cl(v);
+function saveSession(s,now){S.sessions[s.id]=s;clearTimeout(timers[s.id]);const go=()=>{delete pending[s.id];pendSave();const v=S.sessions[s.id];if(!v)return;const d=cl(v);
     if(mode==='db')enqueue('s'+v.id,{t:'s',id:v.id,cid:v.cid,data:d,by:v.by||'trainer'});
     else if(mode==='client')enqueue('s'+v.id,{t:'cs',id:v.id,tok:ctoken(),data:d})};
-  if(now)go();else{timers[s.id]=setTimeout(go,700)}}
-function delSession(id){clearTimeout(timers[id]);delete S.sessions[id];if(mode==='db')enqueue('s'+id,{t:'ds',id});else if(mode==='client')enqueue('s'+id,{t:'cds',id,tok:ctoken()})}
-function applyOB(){Object.values(OB).forEach(o=>{
+  if(now)go();else{pending[s.id]=go;pendSave();setSync();timers[s.id]=setTimeout(go,700)}}
+function delSession(id){clearTimeout(timers[id]);delete pending[id];pendSave();delete S.sessions[id];if(mode==='db')enqueue('s'+id,{t:'ds',id});else if(mode==='client')enqueue('s'+id,{t:'cds',id,tok:ctoken()})}
+function applyOB(){const pm=S.demo?null:ls.get(pendKey());if(pm)Object.values(pm).forEach(v=>{if(v&&v.id)S.sessions[v.id]=v});
+  Object.values(OB).forEach(o=>{
   if(o.t==='c')S.clients[o.id]={...o.data,id:o.id};else if(o.t==='dc')delete S.clients[o.id];
   else if(o.t==='s'||o.t==='cs')S.sessions[o.id]={...o.data,id:o.id};else if(o.t==='ds'||o.t==='cds')delete S.sessions[o.id];
   else if(o.t==='acc'){S.access=S.access||{};S.access[o.id]=o.on}
+  else if(o.t==='tset'){S.tset={...(S.tset||{}),settings:o.data}}
   else if(o.t==='tp'){S.templates=S.templates||{};S.templates[o.id]={...o.data,id:o.id}}else if(o.t==='dtp'&&S.templates)delete S.templates[o.id];
   else if(o.t==='cn'){S.nutri=S.nutri||{};S.nutri[o.data.day]=o.data}
   else if(o.t==='n'){S.nutriAll=S.nutriAll||{};(S.nutriAll[o.cid]=S.nutriAll[o.cid]||{})[o.data.day]=o.data}
   else if(o.t==='m'||o.t==='cm'){S.measures=S.measures||{};S.measures[o.id]={...o.data,id:o.id}}else if((o.t==='dm'||o.t==='cdm')&&S.measures)delete S.measures[o.id];
-  else if(o.t==='e'||o.t==='ce'){S.entries=S.entries||{};const d={...o.data};const kind=o.kind||d.kind;delete d.kind;S.entries[o.id]={...(S.entries[o.id]||{}),...d,id:o.id,cid:o.cid||d.cid||S.cid,kind,by:o.t==='e'?'trainer':'client',at:(S.entries[o.id]||{}).at||Date.now()};if(o.img){S.imgs=S.imgs||{};S.imgs[o.id]=o.img}}else if((o.t==='de'||o.t==='cde')&&S.entries)delete S.entries[o.id]})}
+  else if(o.t==='e'||o.t==='ce'){S.entries=S.entries||{};const d={...o.data};const kind=o.kind||d.kind;delete d.kind;S.entries[o.id]={...(S.entries[o.id]||{}),...d,id:o.id,cid:o.cid||d.cid||S.cid,kind,by:o.t==='e'?'trainer':'client',at:(S.entries[o.id]||{}).at||Date.now()};if(o.img){S.imgs=S.imgs||{};S.imgs[o.id]=o.img}}else if((o.t==='de'||o.t==='cde')&&S.entries)delete S.entries[o.id]});
+  if(pm&&Object.keys(pm).length){ls.del(pendKey());Object.values(pm).forEach(v=>{if(v&&v.id&&S.sessions[v.id])saveSession(S.sessions[v.id],true)})}}
 function saveTpl(t){S.templates=S.templates||{};S.templates[t.id]=t;enqueue('tp'+t.id,{t:'tp',id:t.id,data:cl(t)})}
 function delTpl(id){delete S.templates[id];enqueue('tp'+id,{t:'dtp',id})}
 function saveMeasure(m){S.measures=S.measures||{};S.measures[m.id]=m;if(mode==='db')enqueue('m'+m.id,{t:'m',id:m.id,cid:m.cid,by:m.by,data:cl(m)});else if(mode==='client')enqueue('m'+m.id,{t:'cm',id:m.id,tok:ctoken(),data:cl(m)})}
@@ -839,7 +851,7 @@ function qrSheet(){const T=S.tset||{};const code=T.code;
   sheet(`<h3>Your QR code</h3><div class="qrbox">${qrSvg(joinUrl(code))}</div><p style="text-align:center;margin:6px 0 0"><b>Code: ${esc(code)}</b></p><p class="note" style="text-align:center">Clients scan this with their phone camera, then type their name. They show up in your clients with a "Joined with QR" note.</p>
   <div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn" data-a="qrShare">Share link</button><button class="btn" data-a="qrSave">Save image</button></div>
   <div class="row" style="justify-content:center;margin-top:8px"><button class="link" data-a="qrReset">Get a new code</button><button class="link danger" data-a="qrOff">Turn off</button></div><div class="row end" style="margin-top:8px"><button class="btn pri" data-a="mClose">Done</button></div>`,true)}
-async function loadTset(){if(!sb||!S.uid)return;try{const r=await sb.from('trainers').select('join_code,cal_token,settings').eq('id',S.uid).maybeSingle();if(r.data)S.tset={code:r.data.join_code,cal:r.data.cal_token,settings:r.data.settings||{}};ls.set('trainvo.tset.'+S.uid,S.tset)}catch(e){}}
+async function loadTset(){if(!sb||!S.uid)return;try{const r=await sb.from('trainers').select('join_code,cal_token,settings').eq('id',S.uid).maybeSingle();if(r.data){S.tset={code:r.data.join_code,cal:r.data.cal_token,settings:r.data.settings||{}};if(OB.tset)S.tset.settings=OB.tset.data;ls.set('trainvo.tset.'+S.uid,S.tset)}}catch(e){}}
 function authV(){const a=S.auth||(S.auth={tab:'client',signup:false,email:'',pw:'',name:'',first:'',last:'',trainer:'',amb:false,code:'',pin:'',needPin:false});
   const tabs=`<div class="seg" style="margin:0 0 14px"><button type="button" class="${a.tab==='client'?'on':''}" data-a="authTab" data-k="client">I'm a client</button><button type="button" class="${a.tab==='trainer'?'on':''}" data-a="authTab" data-k="trainer">I'm a trainer</button></div>`;
   const body=a.tab==='client'?`<form data-s="clientLogin"><p class="note">Type your name the way your trainer has it.</p>
@@ -1565,8 +1577,8 @@ const Nat={
     for(let i=0;i<14;i++){const day=new Date(today);day.setDate(day.getDate()+i);const k=dkey(day.getTime());const at=new Date(day);at.setHours(r.hour||8,0,0,0);if(at.getTime()<=now+60000)continue;
       const lines=[];
       who.forEach(c=>(planOf(c,k)).forEach(it=>{if(doneOn(c,it.did,day.getTime(),day.getTime()+864e5))return;const nm=label(c,it);
-        if(mode==='client')lines.push(it.mode==='trainer'?`${nm} with ${(c.trainer||'your trainer').split(' ')[0]}`:`${nm} on your own`);
-        else if(c.self)lines.push(`Your workout: ${nm}`);else if(it.mode==='trainer')lines.push(`${(c.name||'').split(' ')[0]}: ${nm}`)}));
+        if(mode==='client')lines.push(it.mode==='trainer'?`${nm} with your trainer`:`${nm} on your own`);
+        else if(c.self)lines.push(`Your workout: ${nm}`);else if(it.mode==='trainer')lines.push(`${initials(c.name)}: ${nm}`)}));
       if(lines.length)items.push({id:1000+i,at:at.getTime(),title:mode==='client'?'Workout today':`Today: ${lines.length} ${lines.length===1?'session':'sessions'}`,body:lines.join(' · ').slice(0,180)})}
     // "anytime this week" items get one nudge on the first day of the week.
     for(let w=0;w<3;w++){const ws=new Date(xWeek(now));ws.setDate(ws.getDate()+7*w);ws.setHours(r.hour||8,0,0,0);if(ws.getTime()<=now+60000)continue;const k='wk-'+dkey(ws.getTime());const lines=[];
@@ -1602,7 +1614,7 @@ const Nat={
     const at=[10,40,120].find(x=>n>=x&&asked<x);if(!at)return;ls.set('trainvo.review',at);setTimeout(()=>{try{NP('TrainvoHealth').requestReview()}catch(e){}},2500)},
   async saveFile(name,blob){const b64=await new Promise(res=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.readAsDataURL(blob)});
     try{const w=await NP('Filesystem').writeFile({path:name,data:b64,directory:'CACHE'});await NP('Share').share({title:name,url:w.uri})}catch(e){if(!/cancel/i.test(String(e&&e.message)))toast("Couldn't share the file")}},
-  async scan(){try{const r=await NP('CapacitorBarcodeScanner').scanBarcode({hint:17,scanInstructions:'Point the camera at the barcode',scanButton:false});const code=String((r&&r.ScanResult)||'').replace(/\D/g,'');if(code.length>=8)scanFound(code);else if(code)toast('That code isn\'t a food barcode')}catch(e){if(!/cancel/i.test(String(e&&e.message)))toast("Couldn't open the camera. Allow it in iPhone Settings, Trainvo")}}
+  async scan(){try{const r=await NP('CapacitorBarcodeScanner').scanBarcode({hint:17,scanInstructions:'Point the camera at the barcode',scanButton:false});const code=String((r&&r.ScanResult)||'').replace(/\D/g,'');if(code.length>=8)scanFound(code);else if(code)scanSheet("That code isn't a food barcode. Type the numbers under the barcode instead.",false)}catch(e){if(!/cancel/i.test(String(e&&e.message)))scanSheet("Couldn't open the camera. Allow it in iPhone Settings under Trainvo, or type the numbers under the barcode.",false)}}
 };
 if(NATIVE){document.addEventListener('visibilitychange',()=>{Nat.bgAlarms(document.hidden);if(!document.hidden)setTimeout(()=>Nat.healthSync(),1500)});setTimeout(()=>Nat.healthSync(),4000);document.documentElement.classList.add('native')}
 function nativeRows(){if(!NATIVE)return'';const r=Nat.remind()||{on:false,hour:8};const hrs=[[6,'6 AM'],[7,'7 AM'],[8,'8 AM'],[9,'9 AM'],[12,'12 PM'],[17,'5 PM']];
@@ -1784,15 +1796,15 @@ function optSheet(){const on=!!(S.tset&&S.tset.cal&&tset().cal),rep=!!tset().rep
   <p class="note">Your "With you" sessions show up in Apple Calendar, Google Calendar or Outlook. Give a session a time in the Week tab and it shows at that time, otherwise it shows as an all-day event. Calendars check for changes about every hour.</p>
   ${on?`<input readonly value="${esc(u)}" aria-label="Calendar link" onclick="this.select()" style="font-size:13px">
   <div class="pick" style="margin-top:8px"><a class="pickl" href="${esc(u.replace(/^https:/,'webcal:'))}">Add to iPhone or Mac calendar<small>Opens Calendar and asks to subscribe</small></a><button type="button" data-a="calCopy">Copy link<small>Google Calendar on a computer: Other calendars, +, From URL, paste</small></button><button type="button" data-a="calReset">Make a new link<small>The old link stops working. Use this if you shared it by mistake</small></button><button type="button" data-a="calOff">Turn off calendar feed</button></div>
-  <p class="note"><b>Private link:</b> anyone who has it can see client names and session times, no sign-in needed. Don't share it. If it leaks, tap <b>Make a new link</b> and the old one stops working.</p>`:`<button class="btn pri" data-a="calOn">Turn on calendar feed</button>`}</section>
+  <p class="note"><b>Private link:</b> anyone who has it can see session times and client initials (never full names), no sign-in needed. Don't share it. If it leaks, tap <b>Make a new link</b> and the old one stops working.</p>`:`<button class="btn pri" data-a="calOn">Turn on calendar feed</button>`}</section>
   <section class="opt"><div class="row"><b style="flex:1">Monthly progress reports</b><span class="tag${rep?' on':''}">${rep?'On':'Off'}</span></div>
   <p class="note">A one-page summary for each client every month: workouts, strength gains, body weight, habits, check-ins and photos. Open it from a client's Progress tab and share it as an image. When it's on, clients can see their own report too.</p>
   <button class="btn${rep?'':' pri'}" data-a="repTog">${rep?'Turn off reports':'Turn on reports'}</button></section>
   <div class="row end" style="margin-top:14px"><button class="btn" data-a="mClose">Done</button></div>`)}
 async function setTset(patch){if(S.demo){S.tset={...(S.tset||{}),settings:{...tset(),...patch}};return true}
-  const next={...tset(),...patch};const r=await sb.from('trainers').update({settings:next}).eq('id',S.uid);if(r.error){toast("Couldn't save. Check your connection");return false}
-  S.tset={...(S.tset||{}),settings:next};ls.set('trainvo.tset.'+S.uid,S.tset);return true}
-async function calSet(on,reset){if(S.demo){demoCalSheet();return}
+  const next={...tset(),...patch};S.tset={...(S.tset||{}),settings:next};ls.set('trainvo.tset.'+S.uid,S.tset);
+  enqueue('tset',{t:'tset',uid:S.uid,data:cl(next)});return true}
+async function calSet(on,reset){if(S.demo){demoCalSheet();return}if(!navigator.onLine||offline){toast('Calendar feed changes need a connection. Nothing was changed — try again when you are back online.');return}
   const r=await sb.rpc('set_cal_token',{p_on:on,p_reset:!!reset});if(r.error||!r.data||r.data.error){toast("Couldn't change it. Check your connection");return}
   S.tset={...(S.tset||{}),cal:r.data.token,settings:{...tset(),cal:on}};ls.set('trainvo.tset.'+S.uid,S.tset);optSheet()}
 const ymOf=ms=>{const d=new Date(ms);return d.getFullYear()*12+d.getMonth()};
@@ -1952,7 +1964,7 @@ function demoQrSheet(){sheet(`<h3>Your QR code <span class="tag">Demo preview</s
   <div class="row end" style="margin-top:12px"><button class="btn" data-a="mClose">Close</button><button class="btn pri" data-a="demoJoin">Create my account</button></div>`,true)}
 function demoCalSheet(){sheet(`<h3>Calendar feed <span class="tag">Demo preview</span></h3>
   <p class="note">With your own account, Trainvo gives you a private calendar link. Add it to Apple, Google or Outlook calendar and your "With you" sessions show up there automatically.</p>
-  <p class="note">No link is generated in the demo, and nothing is connected. The real link is private: anyone who has it can see client names and session times, so you can replace it anytime if it leaks.</p>
+  <p class="note">No link is generated in the demo, and nothing is connected. The real link is private: anyone who has it can see session times and client initials (never full names), so you can replace it anytime if it leaks.</p>
   <div class="row end" style="margin-top:12px"><button class="btn" data-a="mClose">Close</button><button class="btn pri" data-a="demoJoin">Create my account</button></div>`,true)}
 function demoPreviewClient(c){if(!c)return;S.demoPrev={cid:c.id,tab:S.tab||'program',view:'client'};mode='client';S.cid=c.id;S.nutri=(S.nutriAll||{})[c.id]||{};S.ctab='train';S.nday=null;S.cwk=null;S.cday=null;closeSheet();go('chome')}
 
@@ -2396,7 +2408,7 @@ const A={
     <p><b>What Trainvo stores:</b> names, workout programs and logs, messages, and, if used, food logs and body measurements.</p>
     <p><b>Who can see it:</b> a client's data is visible to that client and their own trainer. Trainers can't see each other's clients. The Trainvo owner can access the database to run and fix the app, and doesn't look at people's data otherwise.</p>
     <p><b>How it's protected:</b> data is sent encrypted and stored with Supabase in the US. Each trainer's data is locked to their account, clients sign in with their name and a PIN, and wrong PINs lock after 5 tries.</p>
-    <p><b>Food lookups:</b> food searches and scanned barcode numbers are sent to the USDA food database and Open Food Facts to find nutrition info. Nothing else goes with them. When you scan, the camera picture stays on your phone and only the barcode number is sent.</p><p><b>Messages, forms and photos</b> you share with your trainer are stored the same way and only visible to the two of you.</p><p><b>iPhone app:</b> if you turn on Apple Health, your own finished workouts are saved there as Strength Training. Trainvo never reads your Health data. The camera is only used to scan barcodes, and reminders are scheduled on your phone.</p><p><b>What Trainvo doesn't do:</b> no ads, and your data is never sold or shared with anyone else.</p>
+    <p><b>Food lookups:</b> food searches and scanned barcode numbers are sent to the USDA food database and Open Food Facts to find nutrition info. Nothing else goes with them. When you scan, the camera picture stays on your phone and only the barcode number is sent.</p><p><b>Messages, forms and photos</b> you share with your trainer are stored the same way and only visible to the two of you.</p><p><b>iPhone app:</b> if you turn on Apple Health, your own finished workouts are saved there as Strength Training. If you separately turn on Steps and weight, Trainvo reads only your daily step count and body weight from Apple Health and saves them to your Trainvo account for you and your trainer. Nothing else is read. The camera is only used to scan barcodes, and reminders are scheduled on your phone.</p><p><b>What Trainvo doesn't do:</b> no ads, and your data is never sold or shared with anyone else.</p>
     <p><b>Deleting:</b> clients can tap Options, then Delete my data. Trainers can delete their account, which removes all of their clients' data too. A trainer can also delete any single client.</p>
     <p><b>Questions:</b> ask your trainer, or email <b>trainvo.team@gmail.com</b>.</p><p><a href="${WEB}privacy.html" target="_blank" rel="noopener">Full privacy policy</a> · <a href="${WEB}terms.html" target="_blank" rel="noopener">Terms of service</a> · <a href="${WEB}support.html" target="_blank" rel="noopener">Support</a></p>
     <p class="note">Last updated ${esc(fShort(new Date(2026,11,19).getTime()))}, 2026.</p></div><div class="row end" style="margin-top:14px"><button class="btn pri" data-a="mClose">Close</button></div>`,true),
