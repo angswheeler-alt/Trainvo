@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Trainvo</title>
-<meta name="trainvo-version" content="2026-12-22.17">
+<meta name="trainvo-version" content="2026-12-22.18">
 <script>try{var _th=localStorage.getItem('trainvo.theme');document.documentElement.dataset.theme=(_th==='light'||_th==='dark'||_th==='system')?_th:'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2343e8">
@@ -390,13 +390,21 @@ const themePref=()=>{try{const t=localStorage.getItem('trainvo.theme');return['l
 function applyTheme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem('trainvo.theme',t)}catch(e){}const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#f3f4f7':'#2343e8'}
 function reMenu(){const k=S.menuCur;if(k&&A[k])setTimeout(()=>A[k](),0)}
 const themeRow=()=>`<div style="padding:4px 2px"><b>Theme</b><small style="display:block;color:var(--mute)">On this device. Dark is the default.</small><div class="seg" style="margin-top:8px">${[['dark','Dark'],['light','Light'],['system','System']].map(([k,l])=>`<button type="button" class="${themePref()===k?'on':''}" data-a="themeSet" data-k="${k}">${l}</button>`).join('')}</div></div>`;
-const WHATS_NEW_VER='2026-12-21.1';
-function whatsNewSheet(){sheet(`<h3>What's new</h3><p class="note"><span data-a="verTap">Trainvo version ${esc(APP_VER)}</span> · Patch .4 fixes QR-join rough edges: trainer rename, share-link feedback, join-with-a-code always available, and no empty-roster flash while loading.</p><ul style="margin:8px 0;padding-inline-start:20px;display:grid;gap:8px">
-<li><b>Progress:</b> personal-record timeline, adherence at a glance, and compare any two progress photos.</li>
-<li><b>Planning:</b> time and length when you plan, repeat weekly, copy a week forward, template search and previews.</li>
-<li><b>Forms and messages:</b> preview and customize intake/check-in questions, check-in day, and message templates.</li>
-<li><b>Nutrition:</b> portion shortcuts, frequent foods first, and a suggested target that explains what it needs.</li>
-<li><b>Everyday fixes:</b> planned vs done markers, history editing, share preview, light/dark theme, keyboard shortcuts (press ?), and clearer offline sync status.</li></ul>
+const WHATS_NEW_VER='2026-12-22.18';
+function whatsNewSheet(){const cm=mode==='client';const P=wearProv||{};const tr=Object.keys(WEAR).filter(k=>P[k]).map(k=>WEAR[k]).join(' or ');
+  const items=cm?[
+    ['A cleaner look','A new logo, and a simpler Options menu: Settings, Help and Sign out.'],
+    ['Faster logging','+ Set fills in your last weight and reps. The timer takes up less of the screen. Swap, timed sets and other extras are under the ••• on each exercise.'],
+    ['Your order, kept','Do exercises out of order and the one you start moves up, so your finished work stays in the order you did it.'],
+    tr?['Fitness trackers',`Connect ${tr} in Options, then Settings, and the workouts you record there show up in your history on their own.`]:null,
+    ['Tidier progress','Your top records and lifts first, with Show more for the rest.']]
+  :[
+    ['A cleaner look','A new logo and a much shorter menu: Settings, Account and data, and Help each have their own page. On a client, one Options button holds edit, client access and Excel, and Body now lives in Progress.'],
+    ['Faster sessions','+ Set fills in the last weight and reps. The timer takes up less room. Exercises done out of order move up under the finished ones. Swap, timed sets, plates and RPE are under the ••• on each exercise.'],
+    ['Paste from a spreadsheet','Copy rows straight from Excel or Google Sheets. Notes that say warmup, cooldown or superset are read, and shorthand like "Hamstring Curl" or "Chest Fly SA" finds its demo.'],
+    tr?['Fitness trackers',`Connect your own ${tr} in Settings, or have clients connect theirs, and those workouts are added to history on their own.`]:null,
+    ['Less clutter','Programs and templates keep extra buttons under •••, forms are a one-line summary in Messages, and long progress lists fold up.']];
+  sheet(`<h3>What's new</h3><p class="note"><span data-a="verTap">Trainvo version ${esc(APP_VER)}</span></p><ul style="margin:8px 0;padding-inline-start:20px;display:grid;gap:10px">${items.filter(Boolean).map(([h,t])=>`<li><b>${esc(h)}:</b> ${esc(t)}</li>`).join('')}</ul>
 <div class="row end" style="margin-top:14px"><button class="btn pri" data-a="whatsNewX">Got it</button></div>`,true)}
 function maybeWhatsNew(){if(S.demo||S.demoPrev||!APP_VER||!['db','client'].includes(mode))return;if(!['home','chome','client'].includes(S.view))return;try{const seen=localStorage.getItem('trainvo.whatsnew');if(seen===WHATS_NEW_VER||seen===APP_VER)return}catch(e){return}
   setTimeout(()=>{if(modal.hidden&&!S.demo&&!S.demoPrev)whatsNewSheet()},600)}
