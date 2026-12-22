@@ -27,8 +27,8 @@ const STICK = (() => {
     const legs = [0, 1].map(i => {
       const an = p.feet[i];
       const ank = reach(hip, an, LEG - 0.01);
-      const knee = ik(hip, ank, L.th, L.sh, p.knee ?? 1);
-      const toe = add(ank, dir(p.foot ?? 90, L.foot));
+      const knee = ik(hip, ank, L.th, L.sh, Array.isArray(p.knee) ? p.knee[i] : (p.knee ?? 1));
+      const toe = add(ank, dir(Array.isArray(p.foot) ? p.foot[i] : (p.foot ?? 90), L.foot));
       return { knee, ank, toe };
     });
     const arms = [0, 1].map(i => {
@@ -41,7 +41,7 @@ const STICK = (() => {
       else if (p.hands === 'head') wr = add(head, dir(tDeg - 120, L.head + 2));
       else wr = p.hands[i] || p.hands[0];
       wr = reach(sho, wr, L.ua + L.fa - 0.01);
-      return { el: ik(sho, wr, L.ua, L.fa, p.elbow ?? -1), wr };
+      return { el: ik(sho, wr, L.ua, L.fa, Array.isArray(p.elbow) ? p.elbow[i] : (p.elbow ?? -1)), wr };
     });
     return { hip, sho, head, legs, arms, tDeg };
   }
@@ -58,7 +58,8 @@ const STICK = (() => {
     o.feet = [0, 1].map(i => lerpP(a.feet[i], (b.feet || a.feet)[i], t));
     if (Array.isArray(a.hands) && Array.isArray(b.hands)) o.hands = [0, 1].map(i => lerpP(a.hands[i] || a.hands[0], b.hands[i] || b.hands[0], t));
     if (a.arms && b.arms) o.arms = [0, 1].map(i => { const x = a.arms[i] || a.arms[0], y = b.arms[i] || b.arms[0]; return [lerp(x[0], y[0], t), lerp(x[1], y[1], t)]; });
-    if (a.foot != null && b.foot != null) o.foot = lerp(a.foot, b.foot, t);
+    if (typeof a.foot === 'number' && typeof b.foot === 'number') o.foot = lerp(a.foot, b.foot, t);
+    if (a.headTilt != null || b.headTilt != null) o.headTilt = lerp(a.headTilt || 0, b.headTilt || 0, t);
     if (a.prop && b.propAt) o.propAt = b.propAt;
     return o;
   }
@@ -118,6 +119,83 @@ const STICK = (() => {
     walk: { cycle: true, period: 1100, scene: 'belt' },
   };
 
+  // ---------- more patterns (one per exercise, see dev/README.txt) ----------
+  const EQ = 'var(--stk-eq, #b8bfcc)', PC = 'var(--stk-prop, #2346d8)';
+  const pt = (a, b, d) => { const L2 = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [a[0] + (b[0] - a[0]) / L2 * d, a[1] + (b[1] - a[1]) / L2 * d]; };
+  const legsDown = (x, y) => line([x, y], [x, G], 4, EQ);
+  const S = {                                              // scene pieces (functions of joints)
+    flat: (x0 = 48, x1 = 148, y = 142) => rect(x0, y, x1 - x0, 7, EQ) + legsDown(x0 + 10, y + 7) + legsDown(x1 - 10, y + 7),
+    pad: (a, b) => line(a, b, 8, EQ),                      // angled bench back pad
+    box: (x0, x1, y) => rect(x0, y, x1 - x0, G - y, EQ),
+    wall: x => rect(x, 20, 8, G - 20, EQ),
+    rails: x => line([x - 3, 18], [x - 3, G], 3, EQ, 0.7) + line([x + 3, 18], [x + 3, G], 3, EQ, 0.7),
+    tower: x => rect(x - 4, 22, 8, G - 22, EQ),
+    seat: (x, y, w = 36) => rect(x - w / 2, y, w, 7, EQ) + legsDown(x, y + 7),
+    dipBar: (x0, x1, y) => line([x0, y], [x1, y], 5, EQ) + line([x1 - 4, y], [x1 - 4, G], 4, EQ),
+  };
+  const Pr = {                                             // props held in the hands
+    dbEnd: (w, o) => `<circle cx="${w[0].toFixed(1)}" cy="${w[1].toFixed(1)}" r="6" fill="none" stroke="${PC}" stroke-width="3.5"${o ? ` opacity="${o}"` : ''}/>`,
+    dbSide: (w, o) => line([w[0] - 7, w[1]], [w[0] + 7, w[1]], 5, PC, o) + line([w[0] - 7, w[1] - 4], [w[0] - 7, w[1] + 4], 4, PC, o) + line([w[0] + 7, w[1] - 4], [w[0] + 7, w[1] + 4], 4, PC, o),
+    plate: (w, r = 9) => `<circle cx="${w[0].toFixed(1)}" cy="${w[1].toFixed(1)}" r="${r}" fill="none" stroke="${PC}" stroke-width="4"/>`,
+    cable: (w, at) => line(at, w, 1.5, PC) + `<circle cx="${w[0].toFixed(1)}" cy="${w[1].toFixed(1)}" r="3" fill="${PC}"/>`,
+    lever: (w, piv) => line(w, piv, 5, EQ) + `<circle cx="${w[0].toFixed(1)}" cy="${w[1].toFixed(1)}" r="3.5" fill="${PC}"/>`,
+  };
+  const both = f => J => f(J.arms[1].wr, 0.45) + f(J.arms[0].wr);
+  // lying on a flat bench, head to the left (same frame as 'bench')
+  const LIE = { hip: [114, 140], t: -90, feet: [[152, G - 2], [156, G - 2]], knee: 1, elbow: -1, foot: 90 };
+  // incline bench (about 35 degrees) and decline bench
+  const INC = { hip: [116, 142], t: -125, feet: [[152, G - 2], [156, G - 2]], knee: 1, elbow: -1, foot: 90 };
+  const incScene = J => S.seat(118, 150, 34) + S.pad(pt(J.sho, J.hip, -14).map((v, i) => v + [5, 7][i]), [J.hip[0] + 6, J.hip[1] + 6]);
+  const DEC = { hip: [122, 128], t: -68, feet: [[148, 158], [151, 158]], knee: 1, elbow: -1, foot: 90 };
+  const decScene = J => S.pad(pt(J.sho, J.hip, -12).map((v, i) => v + [3, 8][i]), [J.hip[0] + 10, J.hip[1] + 4]) + legsDown(130, 136) + legsDown(86, 158) + `<circle cx="152" cy="166" r="5" fill="${EQ}"/>` + line([140, 136], [152, 166], 4, EQ);
+  // push-up family: body as a straight line from the ankles at angle f (degrees above horizontal)
+  const plank = (an, f, hand, extra = {}) => { const hip = [an[0] + LEG * Math.cos(rad(f)), an[1] - LEG * Math.sin(rad(f))];
+    return { hip, t: 90 + f, feet: [an, [an[0] + 3, an[1]]], hands: [hand, [hand[0] + 3, hand[1]]], foot: 10, elbow: -1, ...extra }; };
+  const kneel = (kn, f, hand) => { const hip = [kn[0] + L.th * Math.cos(rad(f)), kn[1] - L.th * Math.sin(rad(f))];
+    return { hip, t: 90 + f, feet: [[48, G - 3], [51, G - 3]], knee: 1, hands: [hand, [hand[0] + 3, hand[1]]], foot: 150, elbow: -1 }; };
+  const STAND = { hip: [97, HS], t: 180, feet: F };
+  const flyStance = { hip: [96, HS + 2], t: 168, feet: [[114, G - 2], [80, G - 2]], foot: 90 };
+  Object.assign(P, {
+    // ----- chest -----
+    inclineBench: { kf: [{ ...INC, hands: [[80, 68]] }, { ...INC, hands: [[93, 111]] }], prop: 'bar', scene: incScene },
+    declineBench: { kf: [{ ...DEC, hands: [[86, 98]] }, { ...DEC, hands: [[88, 129]] }], prop: 'bar', scene: decScene },
+    dbBench: { kf: [{ ...LIE, hands: [[76, 92], [79, 92]] }, { ...LIE, hands: [[90, 132], [93, 132]] }], prop: both(Pr.dbEnd), scene: () => S.flat() },
+    inclineDb: { kf: [{ ...INC, hands: [[82, 70], [85, 70]] }, { ...INC, hands: [[92, 116], [95, 116]] }], prop: both(Pr.dbEnd), scene: incScene },
+    machinePress: { kf: [{ hip: [80, 148], t: 184, feet: [[126, G - 2], [130, G - 2]], knee: 1, hands: [[92, 110]], elbow: -1 },
+                         { hip: [80, 148], t: 184, feet: [[126, G - 2], [130, G - 2]], knee: 1, hands: [[124, 108]], elbow: -1 }],
+      scene: () => S.seat(84, 154, 34) + S.pad([69, 154], [67, 90]), prop: J => Pr.lever(J.arms[0].wr, [104, 26]), behind: true },
+    smithBench: { kf: [{ ...LIE, hands: [[86, 94]] }, { ...LIE, hands: [[88, 126]] }], prop: 'bar', scene: () => S.rails(87) + S.flat() },
+    cableFly: { kf: [{ ...flyStance, hands: [[102, 84]], elbow: -1 }, { ...flyStance, hands: [[150, 80]], elbow: -1 }],
+      prop: J => Pr.cable(J.arms[0].wr, [26, 64]), scene: () => S.tower(26) },
+    lowHighFly: { kf: [{ ...flyStance, t: 174, hands: [[106, 128]], elbow: -1 }, { ...flyStance, t: 174, hands: [[130, 46]], elbow: -1 }],
+      prop: J => Pr.cable(J.arms[0].wr, [26, 178]), scene: () => S.tower(26) },
+    dbFly: { kf: [{ ...LIE, hands: [[70, 92], [73, 92]], elbow: -1 }, { ...LIE, hands: [[70, 150], [73, 150]], elbow: -1 }],
+      prop: both(Pr.dbSide), scene: () => S.flat(70, 150) },
+    pecDeck: { kf: [{ hip: [86, 146], t: 182, feet: [[128, G - 2], [132, G - 2]], knee: 1, hands: [[82, 76]], elbow: -1 },
+                    { hip: [86, 146], t: 182, feet: [[128, G - 2], [132, G - 2]], knee: 1, hands: [[112, 74]], elbow: -1 }],
+      scene: () => S.seat(88, 152, 34) + S.pad([74, 152], [72, 76]) + rect(60, 22, 8, 166, EQ), prop: J => line(J.arms[0].el, J.arms[0].wr, 9, PC, 0.35) },
+    inclinePushup: { kf: [plank([44, G - 4], 44, [136, 152]), plank([44, G - 4], 31, [136, 152])], scene: () => S.box(132, 176, 152) },
+    chestDip: { kf: [{ hip: [92, 100], t: 166, feet: [[62, 138], [65, 140]], knee: 1, hands: [[110, 103]], elbow: -1, foot: 15 },
+                     { hip: [77, 124], t: 148, feet: [[44, 158], [47, 160]], knee: 1, hands: [[110, 103]], elbow: -1, foot: 15 }],
+      scene: () => S.dipBar(98, 126, 106), noFloor: false },
+    floorPress: { kf: [{ hip: [112, G - 6], t: -90, feet: [[150, G - 2], [154, G - 2]], knee: 1, hands: [[72, 134]], elbow: -1 },
+                       { hip: [112, G - 6], t: -90, feet: [[150, G - 2], [154, G - 2]], knee: 1, hands: [[86, 158]], elbow: -1 }], prop: 'bar' },
+    dbPullover: { kf: [{ ...LIE, arms: [[180, 186]] }, { ...LIE, arms: [[252, 258]] }], prop: J => Pr.dbSide(J.arms[0].wr), scene: () => S.flat(64, 150) },
+    singleDbPress: { kf: [{ ...LIE, hands: [[76, 92], [88, 134]] }, { ...LIE, hands: [[90, 132], [88, 134]] }], prop: J => Pr.dbEnd(J.arms[0].wr), scene: () => S.flat() },
+    inclineCableFly: { kf: [{ ...INC, hands: [[80, 68], [83, 68]] }, { ...INC, hands: [[72, 150], [75, 150]] }],
+      prop: J => Pr.cable(J.arms[0].wr, [58, G - 2]), scene: J => S.tower(30) + incScene(J) },
+    declinePushup: { kf: [plank([44, 148], 5, [158, G - 1]), plank([44, 148], -6, [158, G - 1])], scene: () => S.box(22, 60, 152) },
+    deficitPushup: { kf: [plank([44, G - 4], 27, [150, 176]), plank([44, G - 4], 13, [150, 176])], scene: () => rect(140, 176, 22, 12, EQ) },
+    kneelingPushup: { kf: [kneel([78, G - 4], 35, [150, G - 1]), kneel([78, G - 4], 15, [150, G - 1])] },
+    wallPushup: { kf: [plank([90, G - 2], 72, [172, 96], { foot: 70 }), plank([90, G - 2], 60, [172, 96], { foot: 70 })], scene: () => S.wall(174) },
+    closePushup: { kf: [plank([44, G - 4], 25, [144, G - 1]), plank([44, G - 4], 8, [144, G - 1])] },
+    inclineMachine: { kf: [{ hip: [82, 146], t: 200, feet: [[126, G - 2], [130, G - 2]], knee: 1, hands: [[84, 113]], elbow: -1 },
+                           { hip: [82, 146], t: 200, feet: [[126, G - 2], [130, G - 2]], knee: 1, hands: [[103, 68]], elbow: -1 }],
+      scene: () => S.seat(84, 152, 34) + S.pad([70, 152], [52, 98]), prop: J => Pr.lever(J.arms[0].wr, [158, 150]), behind: true },
+    svendPress: { kf: [{ ...STAND, hands: [[s0[0] + 12, s0[1] + 12]], elbow: -1 }, { ...STAND, hands: [[s0[0] + 46, s0[1] + 10]], elbow: -1 }],
+      prop: J => Pr.plate(J.arms[0].wr) },
+  });
+
   function walkPose(ph) {
     const f = i => { const a = 2 * Math.PI * (ph + i * 0.5); return [98 + 20 * Math.cos(a), G - 2 - Math.max(0, -9 * Math.sin(a))]; };
     const sw = i => Math.sin(2 * Math.PI * (ph + i * 0.5));
@@ -168,10 +246,13 @@ const STICK = (() => {
     const pat = P[name]; if (!pat) return '';
     let pose;
     if (pat.cycle) pose = walkPose(t);
-    else { const k = pat.kf, u = t < 0.5 ? ease(t * 2) : ease(2 - t * 2); pose = mix(k[0], k[1], u); }
+    else if (pat.kf.length === 2) { const k = pat.kf, u = t < 0.5 ? ease(t * 2) : ease(2 - t * 2); pose = mix(k[0], k[1], u); }
+    else { const k = pat.kf, n = k.length, x = t * n, i = Math.floor(x) % n; pose = mix(k[i], k[(i + 1) % n], ease(x - Math.floor(x))); }
     const J = solve(pose);
-    const floor = pat.scene === 'belt' ? '' : line([20, G + 1], [180, G + 1], 2, 'var(--stk-eq, #b8bfcc)');
-    return floor + scene(pat.scene) + figure(J) + prop(pat.prop, J);
+    const floor = pat.scene === 'belt' || pat.noFloor ? '' : line([20, G + 1], [180, G + 1], 2, 'var(--stk-eq, #b8bfcc)');
+    const sc = typeof pat.scene === 'function' ? pat.scene(J, t) : scene(pat.scene);
+    const pr = [].concat(pat.prop || []).map(q => typeof q === 'function' ? q(J, t) : prop(q, J)).join('');
+    return floor + sc + (pat.behind ? pr + figure(J) : figure(J) + pr);
   }
   // Mount a looping animation into an element. Returns a stop function.
   function play(el, name, opts = {}) {
@@ -184,5 +265,32 @@ const STICK = (() => {
     tick(performance.now());
     return () => { stopped = true; cancelAnimationFrame(raf); };
   }
-  return { play, frame, patterns: Object.keys(P) };
+  // ---------- which animation belongs to which exercise ----------
+  // Keyed by the exact library name. An exercise only gets the animation drawn for it.
+  const BIND = {
+    'Barbell Bench Press': 'bench', 'Incline Barbell Bench Press': 'inclineBench', 'Decline Bench Press': 'declineBench', 'DB Bench Press': 'dbBench',
+    'Incline DB Press': 'inclineDb', 'Machine Chest Press': 'machinePress', 'Smith Machine Bench Press': 'smithBench', 'Cable Fly': 'cableFly',
+    'Low-to-High Cable Fly': 'lowHighFly', 'DB Fly': 'dbFly', 'Pec Deck': 'pecDeck', 'Push-Up': 'pushup', 'Incline Push-Up': 'inclinePushup',
+    'Chest Dip': 'chestDip', 'Floor Press': 'floorPress', 'DB Pullover': 'dbPullover', 'Single Arm DB Press': 'singleDbPress',
+    'Incline Cable Fly': 'inclineCableFly', 'Decline Push-Up': 'declinePushup', 'Deficit Push-Up': 'deficitPushup', 'Kneeling Push-Up': 'kneelingPushup',
+    'Wall Push-Up': 'wallPushup', 'Close Grip Push-Up': 'closePushup', 'Incline Machine Press': 'inclineMachine', 'Svend Press': 'svendPress',
+    'Barbell Row': 'row', 'Lat Pulldown': 'pulldown', 'Overhead Press': 'press', 'DB Curl': 'curl', 'Goblet Squat': 'squat', 'Split Squat': 'lunge',
+    'Romanian Deadlift': 'hinge', 'Hip Thrust': 'thrust', 'Crunch': 'crunch', 'Treadmill Walk': 'walk',
+  };
+  // Other names people type for the same exercise.
+  const ALIAS = {
+    'bench press': 'Barbell Bench Press', 'flat bench press': 'Barbell Bench Press', 'flat bench': 'Barbell Bench Press',
+    'incline bench press': 'Incline Barbell Bench Press', 'incline bench': 'Incline Barbell Bench Press', 'decline bench': 'Decline Bench Press',
+    'db press': 'DB Bench Press', 'db chest press': 'DB Bench Press', 'incline db bench press': 'Incline DB Press', 'chest press': 'Machine Chest Press',
+    'smith bench press': 'Smith Machine Bench Press', 'cable crossover': 'Cable Fly', 'cable chest fly': 'Cable Fly', 'pec fly': 'Pec Deck', 'machine fly': 'Pec Deck',
+    'push up': 'Push-Up', 'pushup': 'Push-Up', 'dip': 'Chest Dip', 'dips': 'Chest Dip', 'pullover': 'DB Pullover', 'knee push-up': 'Kneeling Push-Up',
+    'rdl': 'Romanian Deadlift', 'lat pull down': 'Lat Pulldown', 'db bicep curl': 'DB Curl', 'bicep curl': 'DB Curl',
+    'bent over row': 'Barbell Row', 'barbell bent over row': 'Barbell Row', 'military press': 'Overhead Press', 'barbell overhead press': 'Overhead Press',
+    'ohp': 'Overhead Press', 'barbell hip thrust': 'Hip Thrust', 'db goblet squat': 'Goblet Squat', 'db split squat': 'Split Squat',
+  };
+  const norm = s => String(s || '').toLowerCase().replace(/dumbbells?/g, 'db').replace(/kettlebells?/g, 'kb').replace(/[^a-z0-9]/g, '');
+  const NB = {}; Object.entries(BIND).forEach(([n, k]) => { NB[norm(n)] = k; });
+  Object.entries(ALIAS).forEach(([a, n]) => { if (BIND[n]) NB[norm(a)] = BIND[n]; });
+  const figOf = name => NB[norm(name)] || null;
+  return { play, frame, figOf, patterns: Object.keys(P), bound: BIND };
 })();
