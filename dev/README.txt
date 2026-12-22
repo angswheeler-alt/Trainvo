@@ -1,6 +1,6 @@
 Stick figure exercise animations
 
-Live in the app: 35 animations (all 25 chest exercises done), each shown only on the exercise it depicts.
+Live in the app: 171 animations (chest, back, shoulders, arms, quads, glutes done), each shown only on the exercise it depicts.
 dev/stick.js is the source. BIND (library name -> animation) and ALIAS (other names people type) live at the
 bottom of it. After editing, splice it into index.html (replace from 'const STICK' to the figOf line).
 Render check sheets with node: STICK.frame(name, t) returns the SVG for one moment of the rep.
