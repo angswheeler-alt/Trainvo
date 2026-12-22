@@ -1,6 +1,6 @@
 Stick figure exercise animations
 
-Live in the app: all 293 library exercises have their own animation (no two share one).
+Live in the app: all 344 library exercises have their own animation.
 dev/stick.js is the source. BIND (library name -> animation) and ALIAS (other names people type) live at the
 bottom of it. After editing, splice it into index.html (replace from 'const STICK' to the figOf line).
 Render check sheets with node: STICK.frame(name, t) returns the SVG for one moment of the rep.
