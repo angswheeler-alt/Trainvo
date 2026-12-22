@@ -112,3 +112,29 @@ Then in Xcode raise the **Build** number (App target → General), Archive and u
 | Xcode: "Failed to register bundle identifier" | Change the Bundle Identifier to `app.trainvo.samuel`. |
 | Package errors in Xcode | File → Packages → Reset Package Caches, then build again. |
 | App shows an old version | Run `npm run sync` again, then ▶ in Xcode. |
+
+---
+
+## Lock screen workout display (Live Activity)
+
+During a workout the lock screen and Dynamic Island show the current exercise, which set you're on, and the rest countdown. The code is already written. On the Mac you add one extension target once:
+
+1. In Terminal: `cd Trainvo && git pull && cd native && npm run sync && npm run open`
+2. In Xcode: **File → New → Target…**, pick **Widget Extension**, click Next.
+3. Product Name: **TrainvoLive**. Tick **Include Live Activity**. Untick **Include Configuration App Intent**. Click Finish, then **Activate** if asked.
+4. In the left sidebar, open the new **TrainvoLive** folder and delete every `.swift` file Xcode made in it (Move to Trash).
+5. Drag `native/ios/App/TrainvoLive/TrainvoLiveActivity.swift` from Finder into the **TrainvoLive** folder in Xcode. In the dialog tick only the **TrainvoLive** target.
+6. Click `App/TrainvoWorkoutAttributes.swift` in the sidebar. In the right panel under **Target Membership**, tick **TrainvoLive** too (App stays ticked).
+7. Click the **TrainvoLive** target → **Signing & Capabilities** → pick the same Team as the App. Set its **Minimum Deployments** to iOS 16.2.
+8. Pick the **App** scheme at the top, choose your iPhone, press Run.
+9. Start a workout in Trainvo, then lock the phone. The workout shows on the lock screen. Starting a rest shows the countdown.
+
+If nothing shows: iPhone **Settings → Trainvo → Live Activities** must be on (it is by default).
+
+## Rest alarm when the app is closed
+
+The rest and timed-set alarms are now booked with iOS the moment the timer starts, so they go off even if Trainvo is swiped away. To test: start a rest, swipe Trainvo away in the app switcher, wait. While the app is open you only hear the in-app beep.
+
+## Apple Health
+
+Each Trainvo session is saved once. Saving the same session again replaces it instead of adding a second workout.

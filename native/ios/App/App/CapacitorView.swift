@@ -15,6 +15,7 @@ public struct CapacitorView: UIViewControllerRepresentable {
 class TrainvoBridgeViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(TrainvoHealthPlugin())
+        bridge?.registerPluginInstance(TrainvoLivePlugin())
     }
 }
 
@@ -143,6 +144,24 @@ public class TrainvoHealthPlugin: CAPPlugin, CAPBridgedPlugin {
         let start = Date(timeIntervalSince1970: startMs / 1000)
         let end = Date(timeIntervalSince1970: endMs / 1000)
         let name = call.getString("name") ?? "Trainvo workout"
+        // One Health entry per Trainvo session: the session id is the sync identifier, so saving the
+        // same session again (a resync, editing it later) replaces the old entry instead of adding a second.
+        let syncId = "trainvo-" + (call.getString("id") ?? String(Int(startMs)))
+        let version = Int(Date().timeIntervalSince1970)
+
+        // Skip if this session is already in Health with the same start and end.
+        let pred = HKQuery.predicateForObjects(withMetadataKey: HKMetadataKeySyncIdentifier, allowedValues: [syncId])
+        let q = HKSampleQuery(sampleType: HKObjectType.workoutType(), predicate: pred, limit: 1, sortDescriptors: nil) { [weak self] _, samples, _ in
+            if let w = samples?.first, abs(w.startDate.timeIntervalSince(start)) < 1, abs(w.endDate.timeIntervalSince(end)) < 1 {
+                call.resolve(["saved": true, "duplicate": true])
+                return
+            }
+            self?.writeWorkout(call, start: start, end: end, name: name, syncId: syncId, version: version)
+        }
+        store.execute(q)
+    }
+
+    private func writeWorkout(_ call: CAPPluginCall, start: Date, end: Date, name: String, syncId: String, version: Int) {
 
         let config = HKWorkoutConfiguration()
         config.activityType = .traditionalStrengthTraining
@@ -154,7 +173,8 @@ public class TrainvoHealthPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.reject(error?.localizedDescription ?? "Could not start the workout")
                 return
             }
-            let metadata: [String: Any] = [HKMetadataKeyWorkoutBrandName: "Trainvo", "TrainvoWorkoutName": name]
+            let metadata: [String: Any] = [HKMetadataKeyWorkoutBrandName: "Trainvo", "TrainvoWorkoutName": name,
+                                           HKMetadataKeySyncIdentifier: syncId, HKMetadataKeySyncVersion: version]
             builder.addMetadata(metadata) { _, _ in
                 builder.endCollection(withEnd: end) { ended, error in
                     guard ended else {

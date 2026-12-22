@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Trainvo</title>
-<meta name="trainvo-version" content="2026-12-22.7">
+<meta name="trainvo-version" content="2026-12-22.8">
 <script>try{var _th=localStorage.getItem('trainvo.theme');document.documentElement.dataset.theme=(_th==='light'||_th==='dark'||_th==='system')?_th:'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1a32c9">
@@ -318,6 +318,8 @@ label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 .sheet{position:fixed;z-index:21;left:50%;bottom:0;transform:translateX(-50%);width:min(560px,100%);max-height:88vh;overflow:auto;background:var(--card);border-radius:20px 20px 0 0;padding:20px 16px 28px}
 .sheet h3{font-size:26px;margin-bottom:12px}
 .pick{display:grid;gap:6px;margin-top:10px}
+.pkrow{display:flex;align-items:center;gap:10px}.pkrow>span{flex:1;min-width:0}
+.pfig{flex:none;width:46px;height:46px;background:var(--soft);border-radius:9px;padding:1px;--stk-ink:var(--ink);--stk-prop:var(--acc);--stk-eq:var(--line)}
 .pick button{text-align:start;min-height:44px;border:1px solid var(--line);background:var(--fld);border-radius:10px;padding:8px 12px}
 .pick small{color:var(--mute);display:block}.pick .pickl{display:block;text-align:start;min-height:44px;border:1px solid var(--line);background:var(--fld);border-radius:10px;padding:8px 12px;color:var(--ink);text-decoration:none}
 #toast.undo{pointer-events:auto;display:flex;align-items:center;gap:14px;min-width:min(320px,90vw)}#toast.undo span{flex:1}#toast .undo-b{background:none;border:0;color:var(--bg);font:inherit;font-weight:800;text-decoration:underline;padding:6px 4px;min-height:36px}
@@ -2309,11 +2311,20 @@ const STICK = (() => {
 
 // Which stick figure fits an exercise. null = no animation drawn for it yet.
 function figOf(name){return STICK.figOf(name)}
-let figStops=[];
-function mountFigs(){figStops.forEach(f=>f());figStops=[];document.querySelectorAll('[data-fig]').forEach(el=>{figStops.push(STICK.play(el,el.dataset.fig,{label:el.dataset.lab||''}))})}
+let figStops=new Map(),figIO=null;
+const figPaused=()=>ls.get('trainvo.figpause')==='1';
+// Only demos on screen move (long lists stay smooth). Paused, or with Reduce Motion on, each shows one still frame.
+function figStill(el){el.innerHTML=`<svg viewBox="0 0 200 200" role="img" aria-label="${esc(el.dataset.lab||'')}" style="width:100%;height:auto;display:block">${STICK.frame(el.dataset.fig,0.3)}</svg>`}
+function figStop(el){const f=figStops.get(el);if(f){f();figStops.delete(el)}}
+function mountFigs(){figStops.forEach((f,el)=>{if(!el.isConnected){f();figStops.delete(el)}});
+  if(!figIO&&'IntersectionObserver' in window)figIO=new IntersectionObserver(es=>es.forEach(e=>{const el=e.target;if(e.isIntersecting&&!figPaused()){if(!figStops.has(el))figStops.set(el,STICK.play(el,el.dataset.fig,{label:el.dataset.lab||''}))}else{figStop(el);figStill(el)}}),{rootMargin:'80px'});
+  document.querySelectorAll('[data-fig]').forEach(el=>{if(el._fm)return;el._fm=1;figStill(el);if(figIO)figIO.observe(el);else if(!figPaused())figStops.set(el,STICK.play(el,el.dataset.fig,{label:el.dataset.lab||''}))})}
+function figPauseToggle(){ls.set('trainvo.figpause',figPaused()?'0':'1');document.querySelectorAll('[data-fig]').forEach(el=>{figStop(el);el._fm=0;if(figIO)figIO.unobserve(el)});mountFigs();
+  document.querySelectorAll('[data-a=figPause]').forEach(b=>{b.textContent=figPaused()?'▶ Play demos':'❚❚ Pause demos';b.setAttribute('aria-pressed',figPaused()?'true':'false')})}
+const figPauseBtn=()=>`<button type="button" class="btn sm" data-a="figPause" aria-pressed="${figPaused()}">${figPaused()?'▶ Play demos':'❚❚ Pause demos'}</button>`;
 const figBox=(name,cls)=>{const k=figOf(name);return k?`<div class="${cls||'fig'}" data-fig="${k}" data-lab="${esc(name)} demo" aria-hidden="${cls==='figs'?'true':'false'}"></div>`:''};
 function howSheet(e){const lib=libMatch(e.name),h=lib&&HOW[xKeyH(lib.name)];const c=cur()||{};const tn=mode==='client'?(c.trainer?c.trainer.split(' ')[0]:'your trainer'):'';
-  sheet(`<h3>${esc(e.name)}</h3>${e.vid?'':figBox(e.name,'fig')}${vidEmbed(e.vid)}
+  sheet(`<h3>${esc(e.name)}</h3>${e.vid?'':figBox(e.name,'fig')}${!e.vid&&figOf(e.name)?`<div class="row" style="justify-content:center;margin:-4px 0 8px">${figPauseBtn()}</div>`:''}${vidEmbed(e.vid)}
   ${h?`${lib.name.toLowerCase()!==(e.name||'').trim().toLowerCase()?`<p class="note">Guide for ${esc(lib.name)}</p>`:''}<div class="how"><div><b>Set up</b><p>${esc(h.setup)}</p></div><div><b>Do it</b><p>${esc(h.move)}</p></div><div class="avoid"><b>Avoid</b><p>${esc(h.avoid)}</p></div></div>`
     :e.vid?'':`<p class="note">No guide for this one yet.${tn?` Ask ${esc(tn)} how to do it.`:' Add a demo video link to this exercise in Edit day.'}</p>`}
   ${e.notes?`<div class="msg"><b>${mode==='client'?'Notes from '+esc(tn):'Your notes'}</b>${esc(e.notes)}</div>`:''}
@@ -2332,11 +2343,11 @@ function pickList(){const P=S.pick,q=(P.q||'').trim();const list=pickItems();S._
   const exact=list.some(x=>x.name.toLowerCase()===q.toLowerCase());
   let html=q&&!exact?`<button type="button" class="newex" data-a="pickGo">+ Use “${esc(q)}”<small>Not in the list? Add it as a new exercise</small></button>`:'';
   let last='';html+=list.length?`<div class="pick">${list.map((x,k)=>{const h=x.cat!==last&&(P.cat==='all'||q)?`<p class="note" style="margin:12px 0 2px;font-weight:600">${esc(x.cat)}</p>`:'';last=x.cat;
-    return h+`<button type="button" data-a="pickLib" data-k="${k}">${esc(x.name)}<small>${esc(x.sub||x.cat)}${x.type==='time'?(x.dur&&!x.sub?' · '+fSecs(x.dur):' · timed'):''}</small></button>`}).join('')}</div>`:`<p class="note">No matches.${q?'':' Pick another category.'}</p>`;
+    return h+`<button type="button" class="pkrow" data-a="pickLib" data-k="${k}">${figBox(x.name==='Treadmill'?'Treadmill Walk':x.name,'pfig')}<span>${esc(x.name)}<small>${esc(x.sub||x.cat)}${x.type==='time'?(x.dur&&!x.sub?' · '+fSecs(x.dur):' · timed'):''}</small></span></button>`}).join('')}</div>`:`<p class="note">No matches.${q?'':' Pick another category.'}</p>`;
   return html}
 function pickSheet(){const P=S.pick;P.cat=P.cat||'all';const tm=P.type==='time';
   const chips=[['all','All'],['prog','This program'],...LCATS.map(x=>[x,x])].map(([k,l])=>`<button type="button" class="cat${P.cat===k?' on':''}" data-a="pkCat" data-k="${esc(k)}">${esc(l)}</button>`).join('');
-  sheet(`<form data-s="pickGo"><h3>${P.mode==='swap'?'Swap exercise':'Add exercise'}</h3>
+  sheet(`<form data-s="pickGo"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${P.mode==='swap'?'Swap exercise':'Add exercise'}</h3>${figPauseBtn()}</div>
   <div class="searchrow"><input type="search" data-f="pk" value="${esc(P.q)}" placeholder="Search, or type a new exercise" aria-label="Search exercises" autocomplete="off"><button type="button" class="btn sm" data-a="qClear" data-k="pk" aria-label="Clear exercise search">✕</button></div>
   <div class="cats">${chips}</div>
   ${P.mode!=='swap'?`<div class="row" style="margin-top:6px"><label style="margin:0" for="pkn">Sets</label><input id="pkn" style="width:72px" inputmode="numeric" data-f="pkn" value="${esc(P.n)}"><span class="note" style="margin:0">New exercises are</span><div class="seg" style="margin:0"><button type="button" class="${tm?'':'on'}" data-a="pkType" data-k="reps">Reps</button><button type="button" class="${tm?'on':''}" data-a="pkType" data-k="time">Timed</button></div></div>`:''}
@@ -2502,10 +2513,20 @@ const Nat={
   async notifyOK(askNow){if(!NATIVE)return false;try{const L=NP('LocalNotifications');let p=await L.checkPermissions();if(p.display!=='granted'&&askNow)p=await L.requestPermissions();return p.display==='granted'}catch(e){return false}},
   async alarm(id,at,title,body){try{await NP('LocalNotifications').schedule({notifications:[{id,title,body,schedule:{at:new Date(at),allowWhileIdle:true},sound:'default'}]})}catch(e){console.warn(e)}},
   async cancel(ids){try{if(ids.length)await NP('LocalNotifications').cancel({notifications:ids.map(id=>({id}))})}catch(e){}},
-  // Rest and timed-set alarms only fire while the app is in the background or the phone is locked.
-  async bgAlarms(hidden){if(!NATIVE)return;await this.cancel([9001,9002]);if(!hidden||!S.live)return;const now=Date.now();
-    if(S.rest&&S.rest.end>now+1000)await this.alarm(9001,S.rest.end,'Rest is over','Time for your next set.');
-    if(S.cd&&S.cd.end>now+1000)await this.alarm(9002,S.cd.end,'Time!','Your timed set is done.')},
+  // Rest and timed-set alarms are booked with iOS the moment a timer starts, so they still go off
+  // if the app is closed or swiped away. While the app is open iOS keeps them quiet (the app beeps itself).
+  _asig:'',async syncAlarms(){if(!NATIVE)return;const now=Date.now(),r=S.live&&S.rest&&S.rest.end>now+1000?S.rest.end:0,c=S.live&&S.cd&&S.cd.end>now+1000?S.cd.end:0;
+    const sig=r+'|'+c;if(sig===this._asig)return;this._asig=sig;await this.cancel([9001,9002]);
+    if(r)await this.alarm(9001,r,'Rest is over','Time for your next set.');if(c)await this.alarm(9002,c,'Time!','Your timed set is done.')},
+  bgAlarms(){this.syncAlarms()},
+  // Lock screen / Dynamic Island: current exercise, set and rest countdown while a workout is open.
+  _lsig:'',async syncLive(){if(!NATIVE)return;const L=NP('TrainvoLive');if(!L)return;const s=S.live;
+    if(!s||s.status==='done'){if(this._lsig){this._lsig='';try{await L.end()}catch(e){}}return}
+    const ex=s.exercises.find(e=>e.sets.some(x=>!x.done)),k=counts(s),now=Date.now();
+    const i=ex?ex.sets.findIndex(x=>!x.done):-1,rest=S.rest&&S.rest.end>now?S.rest.end:0,c=S.clients[s.cid]||{};
+    const title=ex?ex.name:'All sets done',detail=(ex?`Set ${i+1} of ${ex.sets.length} · `:'')+`${k.d} of ${k.t} sets done`;
+    const sig=[s.id,title,detail,rest].join('|');if(sig===this._lsig)return;this._lsig=sig;
+    try{await L.update({title,detail,restEnd:rest,start:s.start,who:mode==='client'||c.self?'':(c.name||'').split(' ')[0]})}catch(e){}},
   remind(){return ls.get(RK)||null},
   // Workout reminders: one notification on each day with something planned, for the next 2 weeks.
   _sig:'',_t:0,
@@ -2535,7 +2556,7 @@ const Nat={
   async setHealth(on){if(!on){ls.set(HK,'off');return true}try{const H=NP('TrainvoHealth');const a=await H.isAvailable();if(!a.available){toast("Apple Health isn't available on this device");return false}
     const r=await H.requestAccess();if(!r.granted){ls.set(HK,'off');toast('Allow Trainvo in the Health app: Sharing, Apps, Trainvo');return false}ls.set(HK,'on');return true}catch(e){console.warn(e);return false}},
   async health(s){if(!NATIVE||!this.healthOn()||!s||!s.end)return;const c=S.clients[s.cid];if(!(mode==='client'||(c&&c.self)))return;if(s.end-s.start<60000)return;
-    try{await NP('TrainvoHealth').saveWorkout({start:s.start,end:s.end,name:s.dayName||'Trainvo workout'});toast('Saved to Apple Health')}catch(e){console.warn(e)}},
+    try{const r=await NP('TrainvoHealth').saveWorkout({id:String(s.id||s.start),start:s.start,end:s.end,name:s.dayName||'Trainvo workout'});if(!r||!r.duplicate)toast('Saved to Apple Health')}catch(e){console.warn(e)}},
   // Apple Health reading (opt in): daily steps go on the nutrition day doc, weights become Body entries.
   readOn(){return ls.get(HR)==='on'},
   async setRead(on){if(!on){ls.set(HR,'off');return true}try{const H=NP('TrainvoHealth');const a=await H.isAvailable();if(!a.available){toast("Apple Health isn't available on this device");return false}
@@ -2557,7 +2578,7 @@ const Nat={
     try{const w=await NP('Filesystem').writeFile({path:name,data:b64,directory:'CACHE'});await NP('Share').share({title:name,url:w.uri})}catch(e){if(!/cancel/i.test(String(e&&e.message)))toast("Couldn't share the file")}},
   async scan(){try{const r=await NP('CapacitorBarcodeScanner').scanBarcode({hint:17,scanInstructions:'Point the camera at the barcode',scanButton:false});const code=String((r&&r.ScanResult)||'').replace(/\D/g,'');if(code.length>=8)scanFound(code);else if(code)scanSheet("That code isn't a food barcode. Type the numbers under the barcode instead.",false)}catch(e){if(!/cancel/i.test(String(e&&e.message)))scanSheet("Couldn't open the camera. Allow it in iPhone Settings under Trainvo, or type the numbers under the barcode.",false)}}
 };
-if(NATIVE){document.addEventListener('visibilitychange',()=>{Nat.bgAlarms(document.hidden);if(!document.hidden)setTimeout(()=>Nat.healthSync(),1500)});setTimeout(()=>Nat.healthSync(),4000);document.documentElement.classList.add('native')}
+if(NATIVE){setInterval(()=>{Nat.syncAlarms();Nat.syncLive()},700);document.addEventListener('visibilitychange',()=>{Nat.bgAlarms(document.hidden);if(!document.hidden)setTimeout(()=>Nat.healthSync(),1500)});setTimeout(()=>Nat.healthSync(),4000);document.documentElement.classList.add('native')}
 function nativeRows(){if(!NATIVE)return'';const r=Nat.remind()||{on:false,hour:8};const hrs=[[6,'6 AM'],[7,'7 AM'],[8,'8 AM'],[9,'9 AM'],[12,'12 PM'],[17,'5 PM']];
   return`<button type="button" data-a="natRemind">Workout reminders<small>${r.on?'On · '+(hrs.find(h=>h[0]===r.hour)||[0,'8 AM'])[1]+' on days with something planned':'Off'}</small></button>${r.on?`<div class="seg" style="margin:2px 0 4px;flex-wrap:wrap">${hrs.map(([h,l])=>`<button type="button" class="${r.hour===h?'on':''}" data-a="natHour" data-k="${h}">${l}</button>`).join('')}</div>`:''}<button type="button" data-a="natHealth">Save workouts to Apple Health<small>${Nat.healthOn()?'On · your own finished workouts are added as Strength Training':'Off'}</small></button><button type="button" data-a="natRead">Steps and weight from Apple Health<small>${Nat.readOn()?'On · '+(mode==='client'?'your trainer':'you')+' can see your daily steps, and new weigh-ins show in Body':'Off'}</small></button>`}
 function nativeWelcome(who){if(!NATIVE||Nat.remind())return'';return`<div class="welcome"><p><b>Get a reminder on workout days?</b>${who==='client'?"We'll send one notification on days your trainer planned something.":"One notification each morning with that day's sessions."}</p><div class="row"><button class="btn sm pri" data-a="natRemindOn">Turn on</button><button class="btn sm" data-a="natRemindNo">Not now</button></div></div>`}
@@ -3138,7 +3159,8 @@ const A={
   pkType:b=>{S.pick.type=b.dataset.k;pickSheet()},
   howTo:b=>{const e=S.live&&S.live.exercises[+b.dataset.i];if(e)howSheet(e)},
   howDay:b=>{const c=cur(),f=findDay(c,b.dataset.p,b.dataset.d);const e=f&&f.d.exercises[+b.dataset.i];if(e)howSheet(e)},
-  pkCat:b=>{S.pick.cat=b.dataset.k;S.pick.q='';const pl=document.getElementById('plist');if(pl){pl.innerHTML=pickList();modal.querySelectorAll('.cat').forEach(x=>x.classList.toggle('on',x.dataset.k===S.pick.cat));const i=modal.querySelector('input[data-f=pk]');if(i)i.value='';modal.querySelector('.sheet').scrollTop=0}},
+  pkCat:b=>{S.pick.cat=b.dataset.k;S.pick.q='';const pl=document.getElementById('plist');if(pl){pl.innerHTML=pickList();mountFigs();modal.querySelectorAll('.cat').forEach(x=>x.classList.toggle('on',x.dataset.k===S.pick.cat));const i=modal.querySelector('input[data-f=pk]');if(i)i.value='';modal.querySelector('.sheet').scrollTop=0}},
+  figPause:()=>figPauseToggle(),
   pickLib:b=>{const x=S._pl[+b.dataset.k];if(!x)return;if(x.tpl){applyPick(x.tpl);return}
     if(x.name==='Treadmill'){sheet(`<h3>Treadmill</h3><p class="note">Walk or run?</p><div class="row end" style="margin-top:14px"><button class="btn" data-a="mClose">Cancel</button><button class="btn" data-a="tmPick" data-k="Treadmill Walk">Walk</button><button class="btn pri" data-a="tmPick" data-k="Treadmill Run">Run</button></div>`,true);return}
     pickFromLib(x)},
@@ -3427,7 +3449,7 @@ const A={
     if(k==='q'){S.q='';const l=document.getElementById('clist');if(l)l.innerHTML=clientCards()}
     else if(k==='tplq'){S.tplq='';const l=document.getElementById('tpllist');if(l)l.innerHTML=tplList()}
     else if(k==='tplq2'){S.tplq2='';const l=document.getElementById('tplpicklist');if(l)l.innerHTML=tplPickList()}
-    else if(k==='pk'&&S.pick){S.pick.q='';const l=document.getElementById('plist');if(l)l.innerHTML=pickList()}},
+    else if(k==='pk'&&S.pick){S.pick.q='';const l=document.getElementById('plist');if(l){l.innerHTML=pickList();mountFigs()}}},
   mClose:()=>closeSheet(),
   mOk:()=>{const r=S.mRes,v=S.mKind==='text'?S.mText:true;S.mRes=null;closeSheet();r&&r(v)}
 };
@@ -3674,7 +3696,7 @@ function onField(e){if(S.demoPrev&&!['cmpA','cmpB'].includes(e.target.dataset.f)
     case'ps':S.pinset[el.dataset.k]=v.replace(/\D/g,'').slice(0,4);break;
     case'inote':S.inote=v;break;
     case'cf':S.form[el.dataset.k]=v;break;
-    case'pk':{S.pick.q=v;const pl=document.getElementById('plist');if(pl)pl.innerHTML=pickList();break}
+    case'pk':{S.pick.q=v;const pl=document.getElementById('plist');if(pl){pl.innerHTML=pickList();mountFigs()}break}
     case'pkn':S.pick.n=v;break;
   }}
 document.addEventListener('input',onField);

@@ -8,11 +8,7 @@
   },
   "plugins": {
     "LocalNotifications": {
-      "presentationOptions": [
-        "badge",
-        "sound",
-        "alert"
-      ]
+      "presentationOptions": []
     }
   }
 }
