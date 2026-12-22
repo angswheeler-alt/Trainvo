@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Trainvo</title>
-<meta name="trainvo-version" content="2026-12-22.3">
+<meta name="trainvo-version" content="2026-12-22.4">
 <script>try{var _th=localStorage.getItem('trainvo.theme');document.documentElement.dataset.theme=(_th==='light'||_th==='dark'||_th==='system')?_th:'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1a32c9">
@@ -1371,6 +1371,7 @@ const STICK = (() => {
   const box0 = (o = {}) => ({ hip: [88, HS + 4], t: 172, feet: [[108, G - 2], [76, G - 2]], knee: 1, hands: [[114, 76], [118, 72]], elbow: -1, ...o });
   const SQ = { hip: [80, 150], t: 150, feet: F, arms: [[-40, -30]] };
   const AIR = o => ({ ...STAND, hip: [97, HS - 22], feet: [[100, G - 24], [104, G - 24]], foot: 60, ...o });
+  const rt = (h, t) => ({ hip: [86, 178], t, feet: [[140, 164], [143, 166]], knee: 1, foot: 110, hands: [h, [h[0] + 3, h[1]]], elbow: 1 });
   const both = f => J => f(J.arms[1].wr, 0.45) + f(J.arms[0].wr);
   // lying on a flat bench, head to the left (same frame as 'bench')
   const LIE = { hip: [114, 140], t: -90, feet: [[152, G - 2], [156, G - 2]], knee: 1, elbow: -1, foot: 90 };
@@ -1686,8 +1687,8 @@ const STICK = (() => {
       prop: J => `<circle cx="${J.arms[0].wr[0].toFixed(1)}" cy="${(G - 7).toFixed(1)}" r="7" fill="none" stroke="${PC}" stroke-width="4"/>` },
     pallofPress: { view: 'front', kf: [{ ...FS, arms: [[20, 160, 0.9, 0.9], [-20, -160, 0.9, 0.9]] }, { ...FS, arms: [[10, 120, 0.25, 0.4], [-10, -120, 0.25, 0.4]] }],
       prop: J => Pr.cable(lerpP(J.arms[0].wr, J.arms[1].wr, 0.5), [174, 96]), scene: () => S.tower(178) },
-    russianTwist: { view: 'front', kf: [{ hip: [100, 170], t: 180, tl: 0.85, th: 0.4, feet: [[90, 172], [110, 172]], knee: [1, -1], hands: [[66, 160], [74, 160]], elbow: [-1, -1] }, { hip: [100, 170], t: 180, tl: 0.85, th: 0.4, feet: [[90, 172], [110, 172]], knee: [1, -1], hands: [[126, 160], [134, 160]], elbow: [1, 1] }],
-      prop: J => Pr.dbEnd(lerpP(J.arms[0].wr, J.arms[1].wr, 0.5)) },
+    russianTwist: { period: 2600, kf: [rt([100, 182], 204), rt([120, 138], 198), rt([100, 180], 194), rt([120, 138], 198)],
+      prop: (J, t) => { const w = J.arms[0].wr, o = 0.7 + 0.3 * Math.cos(2 * Math.PI * t); return `<circle cx="${w[0].toFixed(1)}" cy="${(w[1] - 2).toFixed(1)}" r="7" fill="${PC}" opacity="${o.toFixed(2)}"/>`; } },
     bicycleCrunch: { period: 2400, kf: [{ ...LY, t: -116, feet: [[130, 150], [172, 176]], knee: 1, hands: 'head' }, { ...LY, t: -116, feet: [[172, 176], [130, 150]], knee: 1, hands: 'head' }] },
     hollowHold: { period: 3200, kf: [{ ...LY, t: -100, feet: [[178, 168], [180, 168]], foot: 170, arms: [[262, 264]] }, { ...LY, t: -101, feet: [[178, 166], [180, 166]], foot: 170, arms: [[262, 264]] }] },
     reverseCrunch: { kf: [{ ...LY, feet: [[142, 148], [145, 148]], knee: 1, arms: [[86, 90]] }, { ...LY, hip: [112, 174], feet: [[120, 112], [123, 112]], knee: 1, arms: [[86, 90]] }] },
