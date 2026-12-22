@@ -20,12 +20,12 @@ const P = {
   whoop: {
     auth: 'https://api.prod.whoop.com/oauth/oauth2/auth',
     token: 'https://api.prod.whoop.com/oauth/oauth2/token',
-    scope: 'offline read:recovery read:sleep read:cycles read:workout read:profile',
+    scope: 'offline read:recovery read:sleep read:cycles read:workout',
   },
   oura: {
     auth: 'https://cloud.ouraring.com/oauth/authorize',
     token: 'https://api.ouraring.com/oauth/token',
-    scope: 'daily heartrate workout personal',
+    scope: 'daily workout',
   },
 } as const;
 const cid = (p: Prov) => Deno.env.get(p.toUpperCase() + '_CLIENT_ID') ?? '';
@@ -194,6 +194,14 @@ Deno.serve(async (req) => {
       if (!c) return json({ error: 'denied' }, origin, 403);
       if (path === '/disconnect') {
         const p = b.provider as Prov;
+        const { data: lk } = await db.from('wear_links').select('*').eq('client_id', c.id).eq('provider', p).maybeSingle();
+        if (lk) {   // best effort: also revoke Trainvo's access at WHOOP / Oura
+          try {
+            const tok = await freshToken(lk);
+            if (p === 'whoop') await fetch('https://api.prod.whoop.com/developer/v2/user/access', { method: 'DELETE', headers: { Authorization: `Bearer ${tok}` } });
+            else await fetch(`https://api.ouraring.com/oauth/revoke?access_token=${encodeURIComponent(tok)}`);
+          } catch (e) { console.error('revoke', e); }
+        }
         await db.from('wear_links').delete().eq('client_id', c.id).eq('provider', p);
         await db.from('wear_daily').delete().eq('client_id', c.id).eq('provider', p);
         return json({ ok: true }, origin);
