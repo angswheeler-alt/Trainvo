@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Trainvo</title>
-<meta name="trainvo-version" content="2026-12-22.11">
+<meta name="trainvo-version" content="2026-12-22.12">
 <script>try{var _th=localStorage.getItem('trainvo.theme');document.documentElement.dataset.theme=(_th==='light'||_th==='dark'||_th==='system')?_th:'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2343e8">
@@ -268,11 +268,12 @@ main{padding:16px 0 120px}
 
 <style>
 .band{position:sticky;top:0;z-index:6;background:var(--band);color:#fff}
-.band .wrap{padding-top:6px;padding-bottom:14px}
+.band .wrap{padding-top:4px;padding-bottom:10px}
 .bt{display:flex;align-items:center;gap:6px}
 .bt .ghost{color:#fff}
 .bt .meta{flex:1;text-align:center;font-weight:600;font-size:15px;opacity:.9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tm{font-family:"Barlow Condensed",Inter,system-ui,sans-serif;font-weight:700;font-size:clamp(72px,20vw,124px);line-height:.95;text-align:center;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.tmrow{display:flex;align-items:center;justify-content:center;gap:6px 20px;flex-wrap:wrap;margin-top:2px}.tmside{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0}.tmside .tsub{text-align:left}.tmside .rest{margin-top:0;justify-content:flex-start;flex-wrap:wrap}@media (max-width:560px){.tmside:has(.rest.on){align-items:center;width:100%}.tmside:has(.rest.on) .tsub{text-align:center}.tmside:has(.rest.on) .rest{justify-content:center}}
+.tm{font-family:"Barlow Condensed",Inter,system-ui,sans-serif;font-weight:700;font-size:clamp(54px,15vw,80px);line-height:.95;text-align:center;font-variant-numeric:tabular-nums;letter-spacing:.01em}
 .tsub{text-align:center;font-size:15px;opacity:.85}
 .wx{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
 .wx.done{border-color:var(--acc)}
@@ -1066,7 +1067,7 @@ function importV(){const I=S.imp,c=I.tpl?{name:'template',programs:[]}:S.clients
 
 function workout(){const s=S.live;if(!s){S.view='home';return home()}const c=S.clients[s.cid];const k=counts(s);
   return`<div class="band"><div class="wrap"><div class="bt"><button class="ghost" data-a="minimize" aria-label="Back, the workout keeps running">‹ ${mode==='client'||(S.clients[s.cid]||{}).self?'Back':'Profile'}</button><span class="meta">${esc(c?c.name:'')} · ${esc(s.dayName)}</span><button class="ghost" data-a="wSwitch">Switch</button></div>
-  <div class="tm" id="tm">${fDur(Date.now()-s.start)}</div><div class="tsub"><span id="tstats">${k.d} of ${k.t} sets done</span> · <span class="sync"></span></div><div id="restbox">${restBox()}</div></div></div>
+  <div class="tmrow"><div class="tm" id="tm">${fDur(Date.now()-s.start)}</div><div class="tmside"><div class="tsub"><span id="tstats">${k.d} of ${k.t} sets done</span> · <span class="sync"></span></div><div id="restbox">${restBox()}</div></div></div></div></div>
   <main class="wrap">${!ls.get('trainvo.tip.wk')?`<div class="welcome"><p><b>Quick tip</b>Type the weight and reps that were done, then tap ✓. Grey numbers are the plan or last time. Hit them exactly? Just tap ✓.</p><button class="btn sm" data-a="tipX">Got it</button></div>`:''}${sideList('Warm-up',s.warmup)}${s.exercises.map((e,i)=>wEx(s,e,i)).join('')||'<div class="empty"><h2>No exercises yet</h2><p>Add one below or switch to a program day.</p></div>'}
   <div class="row"><button class="btn" data-a="wAdd">+ Add exercise</button></div>
   ${sideList('Cooldown',s.cooldown)}
@@ -3274,7 +3275,7 @@ const A={
   cd:b=>{const{i,j}=ij(b),s=S.live,e=s.exercises[i],x=e.sets[j];unlock();
     if(S.cd&&S.cd.i===i&&S.cd.j===j){x.at=String(Math.max(1,Math.round((Date.now()-S.cd.st)/1000)));x.done=true;S.cd=null;saveSession(s);render();return}
     const secs=parseInt(x.at)||parseInt(ph(s,e,j).t)||30;S.cd={sid:s.id,i,j,st:Date.now(),end:Date.now()+secs*1000,secs};render()},
-  wSetAdd:b=>{const e=S.live.exercises[+b.dataset.i];const p=e.sets[e.sets.length-1]||{r:'',w:'',t:''};e.sets.push({r:p.r,w:p.w,t:p.t,ar:'',aw:'',at:'',done:false});saveSession(S.live);render()},
+  wSetAdd:b=>{const e=S.live.exercises[+b.dataset.i];const p=e.sets[e.sets.length-1]||{r:'',w:'',t:''};const r=p.ar||p.r||'',w=p.aw||p.w||'',t=p.at||p.t||'';e.sets.push({r,w,t,ar:r,aw:w,at:t,done:false,rpe:''});saveSession(S.live);render()},
   wSetDel:b=>{const s=S.live,e=s.exercises[+b.dataset.i];if(e.sets.length<=1){toast('Use ✕ to remove the exercise');return}const x=e.sets.pop();if(S.cd&&S.cd.i===+b.dataset.i)S.cd=null;saveSession(s);render();toastUndo('Set removed',()=>{if(S.live!==s)return;e.sets.push(x);saveSession(s);render()})},
   wType:b=>{const e=S.live.exercises[+b.dataset.i];e.type=e.type==='time'?'reps':'time';if(e.type==='time')e.sets.forEach(s=>{if(!s.t)s.t='30'});S.cd=null;saveSession(S.live);render()},
   wMove:b=>{const a=S.live.exercises,i=+b.dataset.i,k=i+ +b.dataset.k;if(k<0)return;[a[i],a[k]]=[a[k],a[i]];S.cd=null;saveSession(S.live);render()},
