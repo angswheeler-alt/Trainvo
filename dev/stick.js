@@ -158,7 +158,7 @@ const STICK = (() => {
   const ghr = a => { const kn = [96, 140], hip = add(kn, dir(a, L.th)); return { hip, t: a, feet: [[64, 128], [66, 128]], knee: 1, foot: 170, hands: 'head' }; };
   const LY = { hip: [110, G - 6], t: -90, feet: [[176, G - 4], [178, G - 4]], foot: 90 };
   const forearmPlank = (ax, f, o = {}) => { const sho = [ax + 116 * Math.cos(rad(f)), G - 4 - 116 * Math.sin(rad(f))], hip = [ax + LEG * Math.cos(rad(f)), G - 4 - LEG * Math.sin(rad(f))];
-    let h = o.hand || [sho[0] + 22, G - 2]; if (o.ball) h = [o.ball[0] + 6 + o.d[0], G - 30 + o.d[1]];
+    let h = o.hand || [sho[0] + 24, G - 3]; if (o.ball) h = [o.ball[0] + 6 + o.d[0], G - 30 + o.d[1]];
     return { hip, t: 90 + f, feet: [[ax, G - 4], [ax + 3, G - 4]], foot: 66, hands: [h, [h[0] + 3, h[1]]], elbow: 1 }; };
   const bug = (f0, f1, a0, a1) => ({ ...LY, feet: [f0, f1], knee: 1, foot: 90, arms: [a0, a1] });
   const quad = (o = {}) => { const b = { hip: [80, 140], t: 90, feet: [[50, G - 3], [53, G - 3]], knee: [1, 1], foot: [160, 160], arms: [[0, 0], [0, 0]] };
@@ -190,6 +190,18 @@ const STICK = (() => {
     const q = [P2(-hw, -hh), P2(hw, -hh), P2(hw, hh), P2(-hw, hh)];
     return `<polygon points="${q.map(p => p.map(n => n.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="${PC}" stroke-width="7" stroke-linejoin="round"/>`; };
   const tgu = (o, sup) => { const J = solve({ ...o, hands: 'hang' }); return { ...o, hands: [[J.sho[0], J.sho[1] - 49], sup || [J.sho[0] + 2, Math.min(G - 2, J.sho[1] + 49)]], elbow: [-1, 1] }; };
+  // where the hand ends on a row with the elbow kept by the side (upper arm along the torso)
+  const RE = 1, IRE = 1;
+  const rowHand = (hip, t) => { const sho = add(hip, dir(t, L.torso)), d = Math.hypot(hip[0] - sho[0], hip[1] - sho[1]);
+    const el = [sho[0] + (hip[0] - sho[0]) / d * 25, sho[1] + (hip[1] - sho[1]) / d * 25]; return [el[0] + 3, el[1] + 22]; };
+  // hip abduction / adduction machine, seen from the front: knees move apart or together, shins stay vertical
+  const seatedHips = (kl, kr, pad) => { const c = 'var(--stk-ink, #1c2030)', y = 150, hl = [92, y], hr = [108, y], neck = [100, 104];
+    const KL = [kl, y + 8], KR = [kr, y + 8], AL = [kl, G - 2], AR = [kr, G - 2], o = pad === 'out' ? 7 : -7;
+    return rect(70, y + 2, 60, 7, EQ) + line([100, y + 9], [100, G], 4, EQ) + rect(94, 82, 12, 68, EQ)
+      + line(hl, hr, 5, c) + line([86, 104], [114, 104], 5, c) + line([100, y], neck, 6, c) + `<circle cx="100" cy="89" r="8" fill="${c}"/>`
+      + line([86, 104], [78, 128], 4.5, c) + line([78, 128], [74, 150], 4.5, c) + line([114, 104], [122, 128], 4.5, c) + line([122, 128], [126, 150], 4.5, c)
+      + line(hl, KL, 5, c) + line(KL, AL, 5, c) + line(hr, KR, 5, c) + line(KR, AR, 5, c) + line(AL, [kl - 7, G - 1], 4, c) + line(AR, [kr + 7, G - 1], 4, c)
+      + pads([kl - o, y + 1], [kl - o, y + 22]) + pads([kr + o, y + 1], [kr + o, y + 22]); };
   const both = f => J => f(J.arms[1].wr, 0.45) + f(J.arms[0].wr);
   // lying on a flat bench, head to the left (same frame as 'bench')
   const LIE = { hip: [114, 140], t: -90, feet: [[152, G - 2], [156, G - 2]], knee: 1, elbow: -1, foot: 90 };
@@ -258,20 +270,20 @@ const STICK = (() => {
                            { hip: [88, 146], t: 190, feet: [[132, G - 2], [136, G - 2]], knee: 1, hands: [[96, 102], [112, 140]], elbow: -1 }],
       prop: J => Pr.cable(J.arms[0].wr, [100, 8]), scene: 'pulldown' },
     dbRow: { kf: [{ hip: [80, 128], t: 100, feet: [[88, G - 2], [44, 147]], knee: [1, 1], foot: [90, 180], hands: [[126, 168], [130, 151]], elbow: [1, -1] },
-                  { hip: [80, 128], t: 100, feet: [[88, G - 2], [44, 147]], knee: [1, 1], foot: [90, 180], hands: [[110, 132], [130, 151]], elbow: [1, -1] }],
+                  { hip: [80, 128], t: 100, feet: [[88, G - 2], [44, 147]], knee: [1, 1], foot: [90, 180], hands: [rowHand([80, 128], 100), [130, 151]], elbow: [RE, -1] }],
       prop: J => Pr.dbSide(J.arms[0].wr), scene: () => S.flat(34, 140, 152) },
-    chestRow: { kf: [{ hip: [88, 126], t: 135, feet: [[62, G - 2], [65, G - 2]], knee: 1, hands: [[121, 144], [124, 144]], elbow: 1 },
-                     { hip: [88, 126], t: 135, feet: [[62, G - 2], [65, G - 2]], knee: 1, hands: [[106, 110], [109, 110]], elbow: 1 }],
+    chestRow: { kf: [{ hip: [88, 126], t: 135, feet: [[62, G - 2], [65, G - 2]], knee: 1, hands: [[121, 144], [124, 144]], elbow: RE },
+                     { hip: [88, 126], t: 135, feet: [[62, G - 2], [65, G - 2]], knee: 1, hands: [rowHand([88, 126], 135), add(rowHand([88, 126], 135), [3, 0])], elbow: RE }],
       prop: both(Pr.dbSide), scene: () => line([96, 136], [128, 104], 11, EQ) + line([104, 132], [104, G], 4, EQ) + line([86, G], [122, G], 5, EQ) },
     cableRow: { kf: [{ hip: [66, 160], t: 160, feet: [[130, 168], [134, 168]], knee: 1, foot: 170, hands: [[134, 124]], elbow: -1 },
                      { hip: [66, 160], t: 178, feet: [[130, 168], [134, 168]], knee: 1, foot: 170, hands: [[90, 128]], elbow: -1 }],
       prop: J => Pr.cable(J.arms[0].wr, [162, 150]), scene: () => S.seat(60, 166, 60) + rect(136, 140, 6, 40, EQ) + rect(158, 130, 8, 58, EQ) },
     singleCableRow: { kf: [{ hip: [66, 160], t: 164, feet: [[130, 168], [134, 168]], knee: 1, foot: 170, hands: [[134, 124], [92, 150]] }, { hip: [66, 160], t: 182, feet: [[130, 168], [134, 168]], knee: 1, foot: 170, hands: [[90, 128], [92, 150]] }],
       prop: J => Pr.cable(J.arms[0].wr, [162, 150]), scene: () => S.seat(60, 166, 60) + rect(136, 140, 6, 40, EQ) + rect(158, 130, 8, 58, EQ) },
-    tbarRow: { kf: [{ hip: [84, HS + 10], t: 116, feet: F, hands: [[124, 170]] }, { hip: [84, HS + 10], t: 116, feet: F, hands: [[114, 136]], elbow: 1 }],
+    tbarRow: { kf: [{ hip: [84, HS + 10], t: 116, feet: F, hands: [[124, 170]], elbow: RE }, { hip: [84, HS + 10], t: 116, feet: F, hands: [rowHand([84, HS + 10], 116)], elbow: RE }],
       prop: J => line([24, G - 1], J.arms[0].wr, 4, PC) + Pr.plate(pt([24, G - 1], J.arms[0].wr, 70), 10) },
-    invertedRow: { kf: [{ ...plank([44, G - 4], 8, [148, 120]), foot: 175, elbow: -1 }, { ...plank([44, G - 4], 24, [148, 120]), foot: 175, elbow: -1 }],
-      scene: () => line([118, 120], [176, 120], 5, EQ) + line([170, 120], [170, G], 4, EQ) },
+    invertedRow: { kf: [{ ...plank([44, G - 4], 8, [132, 124]), foot: 175, elbow: IRE }, { ...plank([44, G - 4], 28.9, [132, 124]), foot: 175, elbow: IRE }],
+      scene: () => line([104, 124], [176, 124], 5, EQ) + line([170, 124], [170, G], 4, EQ) },
     straightPulldown: { kf: [{ hip: [92, HS + 4], t: 162, feet: F, arms: [[138, 142]] }, { hip: [92, HS + 4], t: 162, feet: F, arms: [[14, 16]] }],
       prop: J => Pr.cable(J.arms[0].wr, [170, 34]), scene: () => S.tower(174) },
     backExt: { kf: [{ hip: [109, 127], t: 135, feet: [[60, 176], [63, 176]], foot: 30, hands: 'head' }, { hip: [109, 127], t: 52, feet: [[60, 176], [63, 176]], foot: 30, hands: 'head' }],
@@ -279,10 +291,10 @@ const STICK = (() => {
     trapDeadlift: { kf: [{ ...STAND, hands: 'hang' }, { hip: [80, 146], t: 140, feet: F, hands: [[98, 172]] }],
       prop: J => { const w = J.arms[0].wr; return `<polygon points="${w[0] - 30},${w[1] + 2} ${w[0] - 20},${w[1] - 4} ${w[0] + 20},${w[1] - 4} ${w[0] + 30},${w[1] + 2} ${w[0] + 20},${w[1] + 8} ${w[0] - 20},${w[1] + 8}" fill="none" stroke="${PC}" stroke-width="3" opacity="0.5"/>` + line([w[0], w[1] - 5], [w[0], w[1] + 5], 5, PC) + `<circle cx="${(w[0] - 32).toFixed(1)}" cy="${(w[1] + 2).toFixed(1)}" r="10" fill="none" stroke="${PC}" stroke-width="4"/>`; } },
     rackPull: { kf: [{ ...STAND }, { hip: [86, 126], t: 140, feet: F, hands: [[110, 144]] }], prop: 'bar', scene: () => line([126, 60], [126, G], 4, EQ) + line([110, 156], [134, 156], 5, EQ) },
-    pendlayRow: { kf: [{ hip: [76, 128], t: 92, feet: F, hands: [[122, 176]] }, { hip: [76, 128], t: 92, feet: F, hands: [[108, 132]], elbow: 1 }], prop: 'bar' },
-    sealRow: { kf: [{ hip: [86, 108], t: 90, feet: [[16, 110], [18, 110]], foot: 0, hands: [[132, 158]] }, { hip: [86, 108], t: 90, feet: [[16, 110], [18, 110]], foot: 0, hands: [[120, 128]], elbow: 1 }],
+    pendlayRow: { kf: [{ hip: [76, 128], t: 92, feet: F, hands: [[122, 176]], elbow: RE }, { hip: [76, 128], t: 92, feet: F, hands: [rowHand([76, 128], 92)], elbow: RE }], prop: 'bar' },
+    sealRow: { kf: [{ hip: [86, 108], t: 90, feet: [[16, 110], [18, 110]], foot: 0, hands: [[132, 158]], elbow: RE }, { hip: [86, 108], t: 90, feet: [[16, 110], [18, 110]], foot: 0, hands: [[110, 131]], elbow: RE }],
       prop: 'bar', scene: () => rect(12, 117, 130, 7, EQ) + legsDown(26, 124) + legsDown(128, 124) },
-    meadowsRow: { kf: [{ hip: [88, HS + 6], t: 112, feet: [[104, G - 2], [70, G - 2]], hands: [[130, 162], [118, 140]] }, { hip: [88, HS + 6], t: 112, feet: [[104, G - 2], [70, G - 2]], hands: [[118, 126], [118, 140]], elbow: 1 }],
+    meadowsRow: { kf: [{ hip: [88, HS + 6], t: 112, feet: [[104, G - 2], [70, G - 2]], hands: [[130, 162], [118, 140]], elbow: RE }, { hip: [88, HS + 6], t: 112, feet: [[104, G - 2], [70, G - 2]], hands: [rowHand([88, HS + 6], 112), [118, 140]], elbow: RE }],
       prop: J => line([176, G - 1], J.arms[0].wr, 4, PC) + Pr.plate(pt([176, G - 1], J.arms[0].wr, 64), 10) },
     machineRow: { kf: [{ hip: [84, 148], t: 176, feet: [[124, G - 2], [128, G - 2]], knee: 1, hands: [[130, 108]], elbow: -1 },
                        { hip: [84, 148], t: 180, feet: [[124, G - 2], [128, G - 2]], knee: 1, hands: [[96, 112]], elbow: -1 }],
@@ -292,11 +304,11 @@ const STICK = (() => {
       prop: J => line([J.arms[0].wr[0] - 5, J.arms[0].wr[1]], [J.arms[0].wr[0] + 5, J.arms[0].wr[1]], 4, PC) + line(J.arms[0].wr, [100, 8], 1.5, PC), scene: 'pulldown' },
     cablePullover: { kf: [{ hip: [88, HS + 6], t: 136, feet: F, arms: [[168, 172]] }, { hip: [88, HS + 6], t: 136, feet: F, arms: [[42, 46]] }],
       prop: J => rope(J.arms[0].wr, [170, 30]), scene: () => S.tower(174) },
-    chestTbar: { kf: [{ hip: [88, 126], t: 135, feet: [[62, G - 2], [65, G - 2]], knee: 1, hands: [[121, 144]], elbow: 1 },
-                      { hip: [88, 126], t: 135, feet: [[62, G - 2], [65, G - 2]], knee: 1, hands: [[106, 110]], elbow: 1 }],
+    chestTbar: { kf: [{ hip: [88, 126], t: 135, feet: [[62, G - 2], [65, G - 2]], knee: 1, hands: [[121, 144]], elbow: RE },
+                      { hip: [88, 126], t: 135, feet: [[62, G - 2], [65, G - 2]], knee: 1, hands: [rowHand([88, 126], 135)], elbow: RE }],
       prop: J => line([176, G - 1], J.arms[0].wr, 4, PC) + Pr.plate(pt(J.arms[0].wr, [176, G - 1], 18), 10),
       scene: () => line([96, 136], [128, 104], 11, EQ) + line([104, 132], [104, G], 4, EQ) + line([86, G], [122, G], 5, EQ) },
-    renegadeRow: { kf: [{ ...plank([40, G - 4], 25, [146, G - 7]), hands: [[146, G - 7], [149, G - 7]] }, { ...plank([40, G - 4], 25, [146, G - 7]), hands: [[128, 150], [149, G - 7]], elbow: [1, -1] }],
+    renegadeRow: { kf: [{ ...plank([40, G - 4], 25, [146, G - 7]), hands: [[146, G - 7], [149, G - 7]] }, { ...plank([40, G - 4], 25, [146, G - 7]), hands: [rowHand(plank([40, G - 4], 25, [146, G - 7]).hip, 115), [149, G - 7]], elbow: [RE, -1] }],
       prop: both(Pr.dbSide) },
     scapPullUp: { kf: [{ hip: [98, 130], t: 178, feet: [[86, 182], [89, 184]], knee: 1, foot: 30, hands: [[100, 30], [103, 30]] },
                        { hip: [98, 116], t: 178, feet: [[86, 168], [89, 170]], knee: 1, foot: 30, hands: [[100, 30], [103, 30]] }], scene: () => bar(30) },
@@ -312,8 +324,8 @@ const STICK = (() => {
     dbShoulderPress: { kf: [{ ...SEAT, hands: [[98, 98], [101, 98]] }, { ...SEAT, hands: [[90, 56], [93, 56]] }], prop: both(Pr.dbSide), scene: seatBack },
     arnoldPress: { kf: [{ ...SEAT, hands: [[106, 96], [109, 96]] }, { ...SEAT, hands: [[96, 80], [99, 80]] }, { ...SEAT, hands: [[90, 56], [93, 56]] }], prop: both(Pr.dbSide), scene: seatBack },
     machineShoulder: { kf: [{ ...SEAT, hands: [[98, 98]] }, { ...SEAT, hands: [[94, 58]] }], prop: J => handle(J.arms[0].wr, [0, 20]), scene: J => seatBack() + line([62, 30], [62, G], 5, EQ) },
-    landminePress: { kf: [{ hip: [92, HS + 2], t: 172, feet: [[110, G - 2], [76, G - 2]], hands: [[108, 80]] }, { hip: [92, HS + 2], t: 168, feet: [[110, G - 2], [76, G - 2]], hands: [[140, 48]] }],
-      prop: J => line([20, G - 1], J.arms[0].wr, 4, PC) + Pr.plate(pt(J.arms[0].wr, [20, G - 1], 16), 10) },
+    landminePress: { kf: [{ hip: [90, HS + 2], t: 170, feet: [[108, G - 2], [72, G - 2]], hands: [[104, 80]], elbow: -1 }, { hip: [94, HS + 2], t: 166, feet: [[108, G - 2], [72, G - 2]], hands: [[138, 52]], elbow: -1 }],
+      prop: J => line([178, G - 1], J.arms[0].wr, 4, PC) + Pr.plate(pt(J.arms[0].wr, [178, G - 1], 14), 10) },
     lateralRaise: { view: 'front', kf: [{ ...FS, arms: [[-6, -2], [6, 2]] }, { ...FS, arms: [[-86, -72], [86, 72]] }], prop: J => Pr.dbEnd(J.arms[0].wr) + Pr.dbEnd(J.arms[1].wr) },
     cableLateral: { view: 'front', kf: [{ ...FS, arms: [[-10, -6], [-4, -8]] }, { ...FS, arms: [[-10, -6], [84, 80]] }],
       prop: J => Pr.cable(J.arms[1].wr, [30, 180]), scene: () => S.tower(26) },
@@ -344,9 +356,9 @@ const STICK = (() => {
     bandPullApart: { view: 'front', kf: [{ ...FS, arms: [[-60, 40, 0.35, 0.5], [60, -40, 0.35, 0.5]] }, { ...FS, arms: [[-90, -90], [90, 90]] }], prop: J => line(J.arms[0].wr, J.arms[1].wr, 2.5, PC) },
     barbellShrug: { focus: [97, 100, 1.5], kf: [{ ...STAND, sho: [97, 73], hands: [[104, 122]] }, { ...STAND, sho: [97, 62], hands: [[104, 111]] }], prop: 'bar' },
     plateFrontRaise: { kf: [{ ...STAND, arms: [[16, 18]] }, { ...STAND, arms: [[96, 100]] }], prop: J => Pr.plate(J.arms[0].wr, 11) },
-    halfKneelLandmine: { kf: [{ hip: [90, 148], t: 176, feet: [[126, G - 2], [52, G - 3]], knee: [1, 1], foot: [90, 160], hands: [[106, 108]] },
-                              { hip: [90, 148], t: 172, feet: [[126, G - 2], [52, G - 3]], knee: [1, 1], foot: [90, 160], hands: [[136, 76]] }],
-      prop: J => line([20, G - 1], J.arms[0].wr, 4, PC) + Pr.plate(pt(J.arms[0].wr, [20, G - 1], 16), 10) },
+    halfKneelLandmine: { kf: [{ hip: [86, 148], t: 176, feet: [[118, G - 2], [50, G - 3]], knee: [1, 1], foot: [90, 160], hands: [[98, 108]] },
+                              { hip: [88, 148], t: 172, feet: [[118, G - 2], [50, G - 3]], knee: [1, 1], foot: [90, 160], hands: [[130, 82]] }],
+      prop: J => line([178, G - 1], J.arms[0].wr, 4, PC) + Pr.plate(pt(J.arms[0].wr, [178, G - 1], 14), 10) },
     zPress: { kf: [{ hip: [72, G - 6], t: 180, feet: [[140, G - 3], [143, G - 3]], foot: 180, hands: [[84, 128]] }, { hip: [72, G - 6], t: 180, feet: [[140, G - 3], [143, G - 3]], foot: 180, hands: [[73, 88]] }], prop: 'bar' },
     wallSlide: { view: 'front', kf: [{ ...FS, arms: [[-82, 180], [82, 180]] }, { ...FS, arms: [[-150, 200], [150, 160]] }], scene: () => rect(40, 14, 120, G - 14, 'var(--stk-eq, #b8bfcc)" opacity="0.25') },
     // ----- biceps -----
@@ -441,10 +453,8 @@ const STICK = (() => {
     nordicCurl: { period: 3600, kf: [nordic(180), nordic(152), nordic(128), nordic(112)], scene: () => line([50, G - 10], [66, G - 10], 7, EQ) + line([58, G - 10], [58, G], 3, EQ) },
     cableKickback: { kf: [{ hip: [96, HS + 2], t: 160, feet: [[96, G - 2], [104, G - 2]], hands: [[146, 96]] }, { hip: [96, HS + 2], t: 156, feet: [[36, 140], [104, G - 2]], foot: [10, 90], hands: [[146, 96]] }],
       prop: J => Pr.cable(J.legs[0].ank, [150, G - 4]), scene: () => S.tower(154) },
-    hipAbduction: { view: 'front', kf: [{ ...FSEAT, feet: [[90, G - 2], [110, G - 2]], arms: [[-10, 10], [10, -10]] }, { ...FSEAT, feet: [[56, G - 2], [144, G - 2]], arms: [[-10, 10], [10, -10]] }],
-      scene: () => S.seat(100, 152, 50), prop: J => pads(add(J.legs[0].knee, [-7, -8]), add(J.legs[0].knee, [-7, 10])) + pads(add(J.legs[1].knee, [7, -8]), add(J.legs[1].knee, [7, 10])) },
-    hipAdduction: { view: 'front', kf: [{ ...FSEAT, feet: [[56, G - 2], [144, G - 2]], arms: [[-10, 10], [10, -10]] }, { ...FSEAT, feet: [[92, G - 2], [108, G - 2]], arms: [[-10, 10], [10, -10]] }],
-      scene: () => S.seat(100, 152, 50), prop: J => pads(add(J.legs[0].knee, [7, -8]), add(J.legs[0].knee, [7, 10])) + pads(add(J.legs[1].knee, [-7, -8]), add(J.legs[1].knee, [-7, 10])) },
+    hipAbduction: { period: 2200, box: [40, 160, 78], draw: u => seatedHips(90 - 26 * u, 110 + 26 * u, 'out') },
+    hipAdduction: { period: 2200, box: [40, 160, 78], draw: u => seatedHips(64 + 26 * u, 136 - 26 * u, 'in') },
     kbSwing: { kf: [{ hip: [82, HS + 8], t: 118, feet: [[98, G - 2], [104, G - 2]], arms: [[-22, -24]] }, { ...STAND, feet: [[98, G - 2], [104, G - 2]], arms: [[90, 92]] }], prop: J => kb(J.arms[0].wr) },
     pullThrough: { kf: [{ hip: [84, HS + 8], t: 112, feet: [[98, G - 2], [104, G - 2]], arms: [[-16, -18]] }, { ...STAND, feet: [[98, G - 2], [104, G - 2]], arms: [[8, 8]] }],
       prop: J => rope(J.arms[0].wr, [24, G - 6]), scene: () => S.tower(20) },
@@ -491,7 +501,7 @@ const STICK = (() => {
     seatedDbCalf: { focus: [112, 156, 1.8], kf: [{ hip: [80, 150], t: 176, feet: [[118, G - 6], [121, G - 6]], knee: 1, foot: 100, hands: [[116, 140]] }, { hip: [80, 150], t: 176, feet: [[118, G - 20], [121, G - 20]], knee: 1, foot: 30, hands: [[116, 126]] }],
       scene: () => S.seat(78, 156, 34) + S.box(122, 154, G - 8), prop: J => Pr.dbSide(J.arms[0].wr) },
     // ----- core -----
-    plank: { period: 3200, kf: [forearmPlank(44, 11), forearmPlank(44, 11.8)] },
+    plank: { period: 3200, kf: [forearmPlank(44, 12.4), forearmPlank(44, 13)] },
     sidePlank: { period: 3200, kf: [{ ...forearmPlank(40, 14), hands: [[forearmPlank(40, 14).hands[0][0], G - 2], [112, 150]], elbow: [1, 1] }, { ...forearmPlank(40, 16), hands: [[forearmPlank(40, 16).hands[0][0], G - 2], [112, 146]], elbow: [1, 1] }] },
     deadBug: { period: 5200, kf: [bug([142, 148], [146, 148], [180, 180], [180, 180]), bug([178, 172], [146, 148], [180, 180], [262, 266]), bug([178, 172], [146, 148], [180, 180], [262, 266]), bug([142, 148], [146, 148], [180, 180], [180, 180]), bug([142, 148], [180, 172], [262, 266], [180, 180]), bug([142, 148], [180, 172], [262, 266], [180, 180])] },
     birdDog: { period: 5200, kf: [quad(), quad({ feet: [[50, G - 3], [8, 138]], foot: [160, 0], arms: [[100, 96], null] }), quad({ feet: [[50, G - 3], [8, 138]], foot: [160, 0], arms: [[100, 96], null] }), quad(), quad({ feet: [[8, 138], [53, G - 3]], foot: [0, 160], arms: [null, [100, 96]] }), quad({ feet: [[8, 138], [53, G - 3]], foot: [0, 160], arms: [null, [100, 96]] })] },
@@ -690,6 +700,7 @@ const STICK = (() => {
 
   // review fixes for the first twelve
   Object.assign(P, {
+    row: { kf: [{ hip: [86, HS + 8], t: 110, feet: F, hands: 'hang' }, { hip: [86, HS + 8], t: 110, feet: F, hands: [rowHand([86, HS + 8], 110)], elbow: RE }], prop: 'bar' },
     pushup: { kf: [plank([40, G - 4], 23, [146, G - 1]), plank([40, G - 4], 8, [146, G - 1])] },
     hinge: { kf: [{ ...stand }, { hip: [80, HS + 4], t: 102, feet: F, hands: [[110, 160]] }], prop: 'bar' },
     press: { kf: [{ ...stand, hands: [[s0[0] + 12, s0[1] - 2]], elbow: -1 }, { ...stand, hands: [[s0[0] + 1, s0[1] - 49]], elbow: -1 }], prop: 'bar' },
@@ -825,7 +836,7 @@ const STICK = (() => {
     'Incline Cable Fly': 'inclineCableFly', 'Decline Push-Up': 'declinePushup', 'Deficit Push-Up': 'deficitPushup', 'Kneeling Push-Up': 'kneelingPushup',
     'Wall Push-Up': 'wallPushup', 'Close Grip Push-Up': 'closePushup', 'Incline Machine Press': 'inclineMachine', 'Svend Press': 'svendPress',
     'Barbell Row': 'row', 'Lat Pulldown': 'pulldown', 'Overhead Press': 'press', 'DB Curl': 'curl', 'Goblet Squat': 'squat', 'Split Squat': 'lunge',
-    'Romanian Deadlift': 'hinge', 'Hip Thrust': 'thrust', 'Crunch': 'crunch', 'Treadmill Walk': 'walk',
+    'Romanian Deadlift': 'hinge', 'Hip Thrust': 'thrust', 'Crunch': 'crunch', 'Treadmill Walk': 'walk', 'Treadmill': 'walk',
     'Cat-Cow': 'catCow',
     'World\'s Greatest Stretch': 'worldsGreatest',
     '90/90 Hip Switch': 'hip9090',
