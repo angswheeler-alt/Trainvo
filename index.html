@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Trainvo</title>
-<meta name="trainvo-version" content="2026-12-22.13">
+<meta name="trainvo-version" content="2026-12-22.14">
 <script>try{var _th=localStorage.getItem('trainvo.theme');document.documentElement.dataset.theme=(_th==='light'||_th==='dark'||_th==='system')?_th:'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2343e8">
@@ -935,7 +935,7 @@ function client(){
   const c=cur();if(!c){S.view='home';return home()}
   const ds=doneSessions(c.id),now=new Date(),mo=ds.filter(s=>{const d=new Date(s.start);return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()}).length;
   const um=c.self?0:unread(c.id);const tabs=[['program','Program'],['week','Week'],...(c.self?[]:[['msgs','Messages']]),['history','History'],['progress','Progress'],['body','Body'],['food','Nutrition']].map(([k,l])=>`<button class="${S.tab===k?'on':''}" data-a="tab" data-k="${k}">${l}${k==='msgs'&&um&&S.tab!=='msgs'?` <span class="dot">${um}</span>`:''}</button>`).join('');
-  const body=S.tab==='history'?history(c):S.tab==='progress'?(c.self?'':repBtn(c,false))+msStrip(c.id)+progress(c):S.tab==='week'?(c.self?'':habitsTrainer(c)+wearTrainer(c))+weekTab(c):S.tab==='msgs'&&!c.self?thread(c):S.tab==='body'?bodyView(c,false)+(c.self?'':photosView(c)):S.tab==='food'?nutriTrainer(c):(c.self?'':pkgCard(c)+payReqsTrainer(c))+program(c);
+  const body=S.tab==='history'?history(c):S.tab==='progress'?(c.self?'':repBtn(c,false))+msStrip(c.id)+progress(c):S.tab==='week'?(c.self?wearTrainer(c):habitsTrainer(c)+wearTrainer(c))+weekTab(c):S.tab==='msgs'&&!c.self?thread(c):S.tab==='body'?bodyView(c,false)+(c.self?'':photosView(c)):S.tab==='food'?nutriTrainer(c):(c.self?'':pkgCard(c)+payReqsTrainer(c))+program(c);
   return`<header class="top"><div class="wrap"><button class="ghost" data-a="${c.self?'meBack':'home'}" aria-label="Back">‹ ${c.self?'Me':'Clients'}</button><span style="flex:1"></span><span class="sync mute" style="font-size:13px"></span>${c.self?'':'<button class="btn sm" data-a="tSend">Client access</button>'}${S.dl?'<button class="btn sm" data-a="xlClient">Excel</button>':''}<button class="btn sm" data-a="editClient">Edit</button></div></header>
   <section class="hero"><div class="wrap"><h2>${esc(c.name)}</h2>${c.goal?`<p class="goal">${esc(c.goal)}</p>`:''}${c.notes?`<p class="note">${esc(c.notes)}</p>`:''}
   <div class="stats"><div><b>${ds.length}</b><span>Sessions</span></div><div><b>${mo}</b><span>This month</span></div><div><b>${ds[0]?esc(fShort(ds[0].start)):'–'}</b><span>Last trained</span></div></div>
@@ -3541,7 +3541,7 @@ const A={
   tAccess:()=>{const c=cur();S.access=S.access||{};const on=S.access[c.id]===false;S.access[c.id]=on;enqueue('a'+c.id,{t:'acc',id:c.id,on});closeSheet();toast(on?'Access on':`${c.name} can't sign in now`)},
   acct:()=>{const H=t=>`<p class="mgrp">${t}</p>`;sheet(`<h3>${S.me?esc(S.me):'Your account'}</h3><p class="note">Your clients and sessions are private to you. Other trainers using Trainvo only see their own.</p>
   ${H('Clients')}<div class="pick"><button type="button" data-a="qrOpen">My QR code<small>${S.tset&&S.tset.code?"On · clients scan it to join you":"Let clients add themselves by scanning"}</small></button>${S.admin?'<button type="button" data-a="invites">Invite a trainer<small>Make an invite code and see who joined</small></button>':''}</div>
-  ${H('Settings')}<div class="pick"><button type="button" data-a="renameMe">Your name<small>${S.me?esc(S.me)+' · ':' '}shown to clients who join you</small></button>${themeRow()}<button type="button" data-a="optOpen">Extras<small>Calendar feed and monthly reports${(tset().cal||tset().reports)?' · '+[tset().cal?'calendar on':'',tset().reports?'reports on':''].filter(Boolean).join(', '):' · both off'}</small></button>${nativeRows()}${NATIVE?'':'<button type="button" data-a="installHelp">Add Trainvo to your home screen</button>'}</div>
+  ${H('Settings')}<div class="pick">${wearAny()&&!S.demo?'<button type="button" data-a="wearOpenT">Fitness trackers<small>Connect your own WHOOP or Oura</small></button>':''}<button type="button" data-a="renameMe">Your name<small>${S.me?esc(S.me)+' · ':' '}shown to clients who join you</small></button>${themeRow()}<button type="button" data-a="optOpen">Extras<small>Calendar feed and monthly reports${(tset().cal||tset().reports)?' · '+[tset().cal?'calendar on':'',tset().reports?'reports on':''].filter(Boolean).join(', '):' · both off'}</small></button>${nativeRows()}${NATIVE?'':'<button type="button" data-a="installHelp">Add Trainvo to your home screen</button>'}</div>
   ${beta()&&!S.demo?`${H('Payments (beta)')}<div class="pick"><button type="button" data-a="payOpen">Payments<small>Payouts from clients and your Trainvo plan</small></button></div>`:''}
   ${H('Help')}<div class="pick"><button type="button" data-a="whatsNew">What's new<small>Version ${esc(APP_VER)}</small></button><button type="button" data-a="keysHelp">Keyboard shortcuts<small>Press ? anywhere</small></button><button type="button" data-a="guide" data-k="trainer">How to use Trainvo<small>Quick guide for you and your clients</small></button><a class="pickl" href="${WEB}support.html" target="_blank" rel="noopener">Help &amp; support<small>Common questions and how to reach us</small></a><button type="button" data-a="privacy">Privacy &amp; terms</button></div>
   ${S.demo?`${H('Demo')}<div class="pick"><button type="button" data-a="demoJoin">Create a real account</button><button type="button" data-a="demoExit">Exit the demo</button></div>`:`${H('Account')}<div class="pick"><button type="button" data-a="newPw">Change password</button><button type="button" data-a="backup">Download a copy<small>Optional. Everything already saves online on its own. This gives you a spreadsheet copy</small></button><button type="button" data-a="restore">Restore from a copy</button><button type="button" data-a="tOut">Sign out${unsaved()?' <small>'+unsaved()+' changes not saved yet</small>':''}</button><button type="button" class="danger" data-a="delAcct">Delete my account<small>Removes you and all your clients\' data</small></button></div>`}
@@ -3809,12 +3809,25 @@ function wearCard(w,first,mine){const L=(w&&w.links)||[];if(!L.length)return'';c
   <p class="note">Last 7 days${mine?'. Your trainer sees this too.':'.'}</p></section>`}
 function wearTrainer(c){if(S.demo)return'';const w=(S.wearT||{})[c.id];if(!w||Date.now()-w.at>5*6e4)setTimeout(()=>wearLoadTrainer(c.id),0);if(!w)return'';
   const card=wearCard(w,esc((c.name||'').split(' ')[0]),false);if(card)return card;
+  if(c.self)return wearAny()?`<div class="row" style="margin:10px 0"><button class="link" data-a="wearOpenT">Connect your WHOOP or Oura</button></div>`:'';
   return wearAny()?`<p class="note" style="margin:10px 0">${esc((c.name||'').split(' ')[0])} can connect a WHOOP or Oura from Options in their app, and you'll see their sleep and recovery here.</p>`:''}
 function wearSheet(){const P=wearProv||{};const L=((S.wear||{}).links||[]).map(l=>l.provider);
   const list=Object.keys(WEAR).filter(p=>P[p]);
   sheet(`<h3>Fitness trackers</h3><p class="note">Share your sleep, recovery and activity with your trainer. Trainvo only reads these numbers and never changes anything in your tracker's app.</p><div class="pick">
   ${list.map(p=>L.includes(p)?`<button type="button" data-a="wearOff" data-k="${p}">${WEAR[p]}<small>Connected · tap to disconnect</small></button>`:`<button type="button" data-a="wearOn" data-k="${p}">Connect ${WEAR[p]}<small>You'll sign in to ${WEAR[p]} and approve</small></button>`).join('')||'<p class="note">Nothing available yet.</p>'}
   </div>${NATIVE?'<p class="note">Connecting opens Safari. When it says done, come back to Trainvo.</p>':''}`)}
+// Trainers connect their own tracker to their own training profile (the "self" client).
+const selfClient=()=>Object.values(S.clients||{}).find(c=>c.self);
+async function wearSheetT(){const me=selfClient();
+  if(!me){sheet(`<h3>Fitness trackers</h3><p class="note">Your tracker connects to your own training profile, where you log your own workouts. Set that up first, then come back here.</p><div class="pick"><button type="button" data-a="meSetup">Set up my training profile</button></div>`);return}
+  let L=[];try{const r=await sb.rpc('wear_status',{p_cid:me.id});L=(r.data||[]).map(x=>x.provider)}catch(e){}
+  const P=wearProv||{};const list=Object.keys(WEAR).filter(p=>P[p]);
+  sheet(`<h3>Fitness trackers</h3><p class="note">Connect your own tracker. Your sleep and recovery show on the Week tab of your training profile. Trainvo only reads these numbers and never changes anything in your tracker's app.</p><div class="pick">
+  ${list.map(p=>L.includes(p)?`<button type="button" data-a="wearOffT" data-k="${p}">${WEAR[p]}<small>Connected · tap to disconnect</small></button>`:`<button type="button" data-a="wearOnT" data-k="${p}">Connect ${WEAR[p]}<small>You'll sign in to ${WEAR[p]} and approve</small></button>`).join('')||'<p class="note">Nothing available yet.</p>'}
+  </div>${NATIVE?'<p class="note">Connecting opens Safari. When it says done, come back to Trainvo.</p>':''}`)}
+Object.assign(A,{wearOpenT:()=>wearSheetT(),
+  wearOnT:async b=>{const me=selfClient();if(!me)return;try{const r=await sb.functions.invoke('wearables/start',{body:{provider:b.dataset.k,cid:me.id,back:appBack()}});if(r.data&&r.data.url){location.href=r.data.url;return}}catch(e){}toast("Couldn't start. Try again")},
+  wearOffT:async b=>{const p=b.dataset.k,me=selfClient();if(!me||!await ask(`Disconnect ${WEAR[p]}? Its numbers are removed from Trainvo.`,'Disconnect','d'))return;try{await sb.functions.invoke('wearables/disconnect',{body:{provider:p,cid:me.id}});if(S.wearT)delete S.wearT[me.id];closeSheet();render();toast(WEAR[p]+' disconnected')}catch(e){toast("Couldn't disconnect. Try again")}}});
 // ===== Payments (beta, hidden until launch) =====
 // Unlock on a device: tap the version number in What's new 5 times. Uses Stripe through the payments edge function.
 const beta=()=>!!ls.get('trainvo.beta');let verTaps=0,verTapT=0;
@@ -3835,7 +3848,7 @@ async function payReqsLoad(){const t=ctoken();if(!t||!sb||S.demo)return;try{cons
 // After coming back from WHOOP, Oura or Stripe
 function returnHash(){const h=location.hash.slice(1);if(!/^(wear|paid|pay|sub)=/.test(h))return;const q=new URLSearchParams(h);try{window.history.replaceState(null,'',location.pathname+location.search)}catch(e){}
   const w=q.get('wear'),p=q.get('paid'),pl=q.get('pay'),sb_=q.get('sub');
-  setTimeout(()=>{if(w==='ok'){toast((WEAR[q.get('provider')]||'Tracker')+' connected');wearLoadClient(false).then(()=>render())}else if(w)toast(w==='cancelled'?'Connection cancelled':"Couldn't connect. Try again");
+  setTimeout(()=>{if(w==='ok'){toast((WEAR[q.get('provider')]||'Tracker')+' connected');if(mode==='client')wearLoadClient(false).then(()=>render());else{S.wearT={};const tryGo=n=>{const me=selfClient();if(me)go('client',{cid:me.id,tab:'week',open:null});else if(n<16)setTimeout(()=>tryGo(n+1),500)};tryGo(0)}}else if(w)toast(w==='cancelled'?'Connection cancelled':"Couldn't connect. Try again");
     if(p==='ok'){toast('Paid. Thanks!');setTimeout(()=>{refresh();payReqsLoad()},2500)}else if(p)toast('Payment cancelled');
     if(pl==='linked'){toast('Payout account linked');setTimeout(paySheet,300)}else if(pl)toast('Stripe needs a few more details');
     if(sb_==='ok')toast('Trainvo Pro is on');else if(sb_)toast('Checkout cancelled')},700)}
