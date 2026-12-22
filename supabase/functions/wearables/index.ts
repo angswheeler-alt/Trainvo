@@ -93,7 +93,8 @@ async function getAll(url: string, tok: string, key: string, nextParam: string, 
 
 // Workouts from the provider, in one shape.
 type Wo = { id: string; name: string; start: number; end: number; day: string; kcal?: number; km?: number; avgHr?: number; strain?: number };
-const nice = (x: string) => String(x || 'Workout').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-_]+/g, ' ').trim().replace(/\b\w/g, c => c.toUpperCase());
+const RENAME: Record<string, string> = { weightlifting_msk: 'Weightlifting', weightlifting: 'Weightlifting', activity: 'Workout', strengthTraining: 'Strength Training', hiit: 'HIIT', other: 'Workout' };
+const nice = (x: string) => RENAME[String(x || '')] ?? (String(x || 'Workout').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-_]+/g, ' ').replace(/\bmsk\b/i, '').trim().replace(/\b\w/g, c => c.toUpperCase()) || 'Workout');
 function localDay(iso: string, off?: string) {   // the workout's own calendar day where it happened
   const m = /^([+-])(\d\d):?(\d\d)$/.exec(off || '');
   const ms = new Date(iso).getTime() + (m ? (m[1] === '-' ? -1 : 1) * (+m[2] * 60 + +m[3]) * 60000 : 0);
