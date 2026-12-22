@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Trainvo</title>
-<meta name="trainvo-version" content="2026-12-22.10">
+<meta name="trainvo-version" content="2026-12-22.11">
 <script>try{var _th=localStorage.getItem('trainvo.theme');document.documentElement.dataset.theme=(_th==='light'||_th==='dark'||_th==='system')?_th:'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#1a32c9">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="theme-color" content="#2343e8">
+<link rel="icon" type="image/svg+xml" href="logo.svg"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -23,7 +23,7 @@
 @font-face{font-family:Inter,system-ui,sans-serif;font-style:normal;font-weight:700;font-display:swap;src:url(fonts/inter-latin-700-normal.woff2) format("woff2")}
 @font-face{font-family:"Barlow Condensed",Inter,system-ui,sans-serif;font-style:normal;font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2")}
 @font-face{font-family:"Barlow Condensed",Inter,system-ui,sans-serif;font-style:normal;font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2")}
-:root{color-scheme:light dark;--bg:light-dark(#f3f4f7,#0d0f14);--card:light-dark(#fff,#161a22);--ink:light-dark(#11131a,#eef0f5);--mute:light-dark(#475064,#b8c0cf);--line:light-dark(#dfe3ea,#2a3140);--acc:light-dark(#2343e8,#7b90ff);--on:light-dark(#fff,#0a0f2e);--soft:light-dark(#e9edff,#1c244f);--band:light-dark(#1a32c9,#16248a);--hot:light-dark(#e0401f,#ff7a5c);--fld:light-dark(#f6f7fa,#0f1218)}
+:root{color-scheme:light dark;--bg:light-dark(#f3f4f7,#0d0f14);--card:light-dark(#fff,#161a22);--ink:light-dark(#11131a,#eef0f5);--mute:light-dark(#475064,#b8c0cf);--line:light-dark(#dfe3ea,#2a3140);--acc:light-dark(#2343e8,#7b90ff);--on:light-dark(#fff,#0a0f2e);--soft:light-dark(#e9edff,#1c244f);--band:light-dark(#2343e8,#16248a);--hot:light-dark(#e0401f,#ff7a5c);--fld:light-dark(#f6f7fa,#0f1218)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;-webkit-tap-highlight-color:transparent}
@@ -66,7 +66,7 @@ img.loading{background:var(--fld);min-height:80px}.phbig img{width:100%;border-r
 .qrbox{max-width:260px;margin:8px auto 0;background:#fff;padding:10px;border-radius:14px}.qrbox svg{width:100%;height:auto;display:block}
 .demobar{position:relative;z-index:6;display:flex;gap:8px;align-items:center;background:#111;color:#fff;padding:6px 16px;padding-top:max(6px,env(safe-area-inset-top))}.demobar span{flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.demobar .btn{min-height:34px;padding:4px 12px;flex:none}.demobar .btn:not(.pri){color:#111;background:#fff}
 .erest{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;color:var(--mute)}.erest select{flex:1;max-width:220px}
-.steps{margin:8px 0 4px;font-size:16px}.wtop{margin:6px 0 8px;font-size:15px}.wtop b{font-size:30px;font-family:'Barlow Condensed',Inter,sans-serif}.wtop b.ok{color:#1a9b5a}.wtop b.mid{color:#c98a00}.wtop b.bad{color:#d03b3b}.hgrid td.stp{font-size:12px;white-space:nowrap}
+.bmark{width:1em;height:1em;vertical-align:-.12em;margin-right:.22em;border-radius:22%;flex:none}.steps{margin:8px 0 4px;font-size:16px}.wtop{margin:6px 0 8px;font-size:15px}.wtop b{font-size:30px;font-family:'Barlow Condensed',Inter,sans-serif}.wtop b.ok{color:#1a9b5a}.wtop b.mid{color:#c98a00}.wtop b.bad{color:#d03b3b}.hgrid td.stp{font-size:12px;white-space:nowrap}
 .mgrp{margin:16px 0 0;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}.mgrp+.pick{margin-top:6px}.pick button.danger{color:var(--hot)}
 .rgrid{grid-template-columns:repeat(3,1fr)}.rgrid button{text-align:center}.rgrid button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .attn{background:var(--hot);color:#fff;border-radius:999px;font-size:13px;font-weight:700;padding:1px 9px;line-height:1.4;margin-inline-start:6px}
@@ -128,7 +128,7 @@ main{padding:16px 0 120px}
 .acct{background:none;border:0;min-width:44px;min-height:44px;padding:0;display:grid;place-items:center}
 .av.sm{width:36px;height:36px;font-size:14px}
 </style>
-<div id="app"><div class="wrap" style="padding-top:40px"><h1 style="font-size:40px">Trainvo</h1><p class="mute">Loading your clients…</p></div></div>
+<div id="app"><div class="wrap" style="padding-top:40px"><h1 style="font-size:40px"><svg class="bmark" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="23" fill="#2343e8"/><g transform="translate(11.5 10) scale(.77)" fill="#fff"><rect x="10" y="19" width="9" height="28" rx="4.5"/><rect x="21" y="23" width="7" height="20" rx="3.5"/><rect x="72" y="23" width="7" height="20" rx="3.5"/><rect x="81" y="19" width="9" height="28" rx="4.5"/><rect x="25" y="29" width="50" height="8" rx="4"/><rect x="45" y="33" width="10" height="41" rx="5"/><rect x="39" y="80" width="22" height="5" rx="2.5" fill="#ff5a3c"/></g></svg>Trainvo</h1><p class="mute">Loading your clients…</p></div></div>
 
 <style>
 .hero{background:var(--card);border-bottom:1px solid var(--line);padding:18px 0 0}
@@ -336,6 +336,7 @@ label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 const app=document.getElementById('app'),modal=document.getElementById('modal'),toastEl=document.getElementById('toast');
 const S={clients:{},sessions:{},view:'home',cid:null,tab:'program',q:'',draft:null,imp:null,live:null,open:null,cd:null,form:null,pick:null,mRes:null,mText:''};
 let mode='loading',db=null,cP='',sP='',bootTimer=null,actx=null;
+const BMARK='<svg class="bmark" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="23" fill="#2343e8"/><g transform="translate(11.5 10) scale(.77)" fill="#fff"><rect x="10" y="19" width="9" height="28" rx="4.5"/><rect x="21" y="23" width="7" height="20" rx="3.5"/><rect x="72" y="23" width="7" height="20" rx="3.5"/><rect x="81" y="19" width="9" height="28" rx="4.5"/><rect x="25" y="29" width="50" height="8" rx="4"/><rect x="45" y="33" width="10" height="41" rx="5"/><rect x="39" y="80" width="22" height="5" rx="2.5" fill="#ff5a3c"/></g></svg>';
 const APP_VER=(document.querySelector('meta[name=trainvo-version]')||{}).content||'';
 const EXAMPLE=`Day 1 - Upper
 Bench Press 4x8 @ 135
@@ -385,7 +386,7 @@ function toast(m){toast.u=null;toastEl.classList.remove('undo');toastEl.textCont
 function toastUndo(m,fn){toast.u=fn;toastEl.innerHTML=`<span>${esc(m)}</span><button type="button" class="undo-b">Undo</button>`;toastEl.classList.add('show','undo');clearTimeout(toast.t);toast.t=setTimeout(()=>{toastEl.classList.remove('show','undo');toast.u=null},5000)}
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#toast .undo-b')&&toast.u){const f=toast.u;toast.u=null;toastEl.classList.remove('show','undo');f()}},true);
 const themePref=()=>{try{const t=localStorage.getItem('trainvo.theme');return['light','dark','system'].includes(t)?t:'dark'}catch(e){return'dark'}};
-function applyTheme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem('trainvo.theme',t)}catch(e){}const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#f3f4f7':'#1a32c9'}
+function applyTheme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem('trainvo.theme',t)}catch(e){}const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#f3f4f7':'#2343e8'}
 const themeRow=()=>`<div style="padding:4px 2px"><b>Theme</b><small style="display:block;color:var(--mute)">On this device. Dark is the default.</small><div class="seg" style="margin-top:8px">${[['dark','Dark'],['light','Light'],['system','System']].map(([k,l])=>`<button type="button" class="${themePref()===k?'on':''}" data-a="themeSet" data-k="${k}">${l}</button>`).join('')}</div></div>`;
 const WHATS_NEW_VER='2026-12-21.1';
 function whatsNewSheet(){sheet(`<h3>What's new</h3><p class="note"><span data-a="verTap">Trainvo version ${esc(APP_VER)}</span> · Patch .4 fixes QR-join rough edges: trainer rename, share-link feedback, join-with-a-code always available, and no empty-roster flash while loading.</p><ul style="margin:8px 0;padding-inline-start:20px;display:grid;gap:8px">
@@ -851,7 +852,7 @@ function chome(){if(S.needPinSetup)return cPinV();const c=cur();if(!c)return hom
   <p class="note" style="margin-top:20px">Your workouts go straight to ${c.trainer?esc(c.trainer.split(' ')[0]):'your trainer'} when you finish.</p></main>`}`}
 // Client joins a trainer by scanning the trainer's QR code (trainvo.app/?join=CODE)
 function joinV(){const J=S.join;const tn=J.name?esc(J.name.split(' ')[0]):'';
-  return`<main class="wrap" style="padding-top:40px;max-width:520px"><h1 style="font-size:52px;margin:0">Trainvo</h1>
+  return`<main class="wrap" style="padding-top:40px;max-width:520px"><h1 style="font-size:52px;margin:0">${BMARK}Trainvo</h1>
   <section class="card" style="margin-top:18px">${J.bad?`<h2 style="font-size:28px;margin:0 0 6px">This code doesn't work</h2><p class="note">It may have been turned off or replaced. Ask your trainer for their current QR code.</p><button class="btn" data-a="joinCancel">Go to sign in</button>`
   :`<form data-s="joinGo"><h2 style="font-size:30px;margin:0 0 6px">${tn?`Join ${tn} on Trainvo`:'Join your trainer on Trainvo'}</h2><p class="note">${tn?esc(J.name)+' will':'Your trainer will'} see your workouts, plan your week and track your progress with you.</p>
   <label for="jf">First name</label><input id="jf" data-f="jn" data-k="first" value="${esc(J.first||'')}" autocomplete="given-name" required>
@@ -882,7 +883,7 @@ function authV(){const a=S.auth||(S.auth={tab:'client',signup:false,email:'',pw:
     <label for="ap">Password</label><input id="ap" type="password" data-f="au" data-k="pw" value="${esc(a.pw)}" autocomplete="${a.signup?'new-password':'current-password'}" minlength="6" required>
     <button class="btn pri big" style="margin-top:18px">${a.signup?'Create trainer account':'Sign in'}</button>
     <div class="row" style="justify-content:center;margin-top:8px"><button type="button" class="link" data-a="authMode">${a.signup?'Have an account? Sign in':'New trainer? Create an account'}</button>${a.signup?'':'<button type="button" class="link" data-a="forgot">Forgot password?</button>'}</div></form><div class="demotry"><p><b>Just looking?</b> Try Trainvo with sample clients. No account needed.</p><button type="button" class="btn" data-a="demoGo">Try the demo</button></div>`;
-  return`<main class="wrap" style="padding-top:40px;max-width:520px"><h1 style="font-size:48px">Trainvo</h1><p class="mute" style="margin:6px 0 20px">Training log for trainers and their clients.</p>${S.err?`<p class="note" style="color:var(--hot)">${esc(S.err)}</p>`:''}<div class="card">${tabs}${body}</div><div class="row" style="justify-content:center;margin-top:12px"><button class="link" data-a="guide" data-k="${a.tab==='trainer'?'trainer':'client'}">How Trainvo works</button><a class="link" href="${WEB}support.html" target="_blank" rel="noopener">Support</a><button class="link" data-a="privacy">Privacy</button><a class="link" href="${WEB}terms.html" target="_blank" rel="noopener">Terms</a></div></main>`}
+  return`<main class="wrap" style="padding-top:40px;max-width:520px"><h1 style="font-size:48px">${BMARK}Trainvo</h1><p class="mute" style="margin:6px 0 20px">Training log for trainers and their clients.</p>${S.err?`<p class="note" style="color:var(--hot)">${esc(S.err)}</p>`:''}<div class="card">${tabs}${body}</div><div class="row" style="justify-content:center;margin-top:12px"><button class="link" data-a="guide" data-k="${a.tab==='trainer'?'trainer':'client'}">How Trainvo works</button><a class="link" href="${WEB}support.html" target="_blank" rel="noopener">Support</a><button class="link" data-a="privacy">Privacy</button><a class="link" href="${WEB}terms.html" target="_blank" rel="noopener">Terms</a></div></main>`}
 function pendingV(){return`<main class="wrap" style="padding-top:40px;max-width:520px"><h1 style="font-size:44px">Almost there</h1><p class="mute" style="margin:6px 0 20px">Trainvo is invite only. Enter the code from the trainer who invited you.</p>
   ${S.err?`<p class="note" style="color:var(--hot)">${esc(S.err)}</p>`:''}<form class="card" data-s="redeem"><label for="rc">Invite code</label><input id="rc" data-f="au" data-k="code" value="${esc((S.auth||{}).code||'')}" autocapitalize="characters" autocomplete="off" required>
   <button class="btn pri big" style="margin-top:16px">Activate my account</button></form><div class="row" style="justify-content:center;margin-top:12px"><button class="link" data-a="tOut">Sign out</button></div></main>`}
@@ -895,7 +896,7 @@ function home(){
   if(mode==='client')return S.needPinSetup?cPinV():chome();
   if(mode==='pending')return pendingV();
   if(mode==='out')return S.join?joinV():authV();
-  if(mode==='loading')return`<main class="wrap" style="padding-top:48px"><h1 style="font-size:44px">Trainvo</h1><p class="note">Loading…</p></main>`;
+  if(mode==='loading')return`<main class="wrap" style="padding-top:48px"><h1 style="font-size:44px">${BMARK}Trainvo</h1><p class="note">Loading…</p></main>`;
   const n=sorted().length;
   const note=S.demo&&(S.htab||'clients')==='clients'?`<div class="welcome"><p><b>Demo tour</b>Sample clients with different goals, programs and food logs. Try Maria's knee-friendly plan, Jordan's pending check-in, or see exactly what a client sees.</p><div class="row" style="flex-wrap:wrap"><button class="btn sm" data-a="demoTour" data-k="maria">Maria · knee rehab</button><button class="btn sm" data-a="demoTour" data-k="jordan">Jordan · check-in due</button><button class="btn sm pri" data-a="demoTour" data-k="preview">See what Chris sees</button><button class="btn sm" data-a="qrOpen">QR preview</button></div></div>`:'';
   const body=(mode==='loading'||S.rosterLoading)?`<p class="note" role="status">Loading your clients…</p>`:!n?`<div class="empty"><h2>Add your first client</h2><p>Create a profile, paste in their program, and start logging sessions.</p><div class="row" style="justify-content:center;margin-top:16px"><button class="btn pri" data-a="newClient">+ New client</button><button class="btn" data-a="sample">Load a sample client</button></div><p class="note" style="text-align:center;margin-top:14px">Clients can also add themselves: <button type="button" class="link" data-a="qrOpen">share your QR code</button></p><div class="row" style="justify-content:center;margin-top:8px"></div></div>`
@@ -2947,7 +2948,7 @@ function reportSheet(){const c=S.clients[S.repCid]||cur();if(!c)return;const r=m
   <div class="row end" style="margin-top:8px"><button class="btn" data-a="mClose">Close</button></div>`)}
 async function reportImg(c,r){try{await document.fonts.load('700 80px "Barlow Condensed"');await document.fonts.load('600 30px Inter')}catch(e){}
   const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');const BC='"Barlow Condensed",Inter,sans-serif',IN='Inter,system-ui,sans-serif';
-  const gr=g.createLinearGradient(0,0,W,H);gr.addColorStop(0,'#1a32c9');gr.addColorStop(1,'#0d1a6e');g.fillStyle=gr;g.fillRect(0,0,W,H);
+  const gr=g.createLinearGradient(0,0,W,H);gr.addColorStop(0,'#2343e8');gr.addColorStop(1,'#0d1a6e');g.fillStyle=gr;g.fillRect(0,0,W,H);
   g.fillStyle='#fff';g.font=`700 44px ${BC}`;g.fillText('Trainvo',80,120);g.fillStyle='#ff4d4d';g.fillRect(80,140,70,8);
   g.fillStyle='rgba(255,255,255,.75)';g.font=`500 34px ${IN}`;g.fillText((c.name||'')+' · monthly report',80,240);
   g.fillStyle='#fff';g.font=`700 120px ${BC}`;g.fillText(ymName(r.ym),80,360);
@@ -3627,7 +3628,7 @@ async function shareWorkout(s){const c=S.clients[s.cid]||{};const u=wUnit(c);con
   const b=bests(s);const top=s.exercises.map(e=>{const ds=e.sets.filter(work);return ds.length?{n:e.name,t:setText(bestSet(ds,e.type),e.type),pr:b.some(x=>x.name===e.name)}:null}).filter(Boolean).slice(0,6);
   try{await document.fonts.load('700 80px "Barlow Condensed"');await document.fonts.load('600 30px Inter')}catch(e){}
   const W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
-  const gr=g.createLinearGradient(0,0,W,H);gr.addColorStop(0,'#1a32c9');gr.addColorStop(1,'#0d1a6e');g.fillStyle=gr;g.fillRect(0,0,W,H);
+  const gr=g.createLinearGradient(0,0,W,H);gr.addColorStop(0,'#2343e8');gr.addColorStop(1,'#0d1a6e');g.fillStyle=gr;g.fillRect(0,0,W,H);
   const BC='"Barlow Condensed",Inter,sans-serif',IN='Inter,system-ui,sans-serif';const fit=(t,max,size,font)=>{let z=size;g.font=`700 ${z}px ${font}`;while(g.measureText(t).width>max&&z>30){z-=4;g.font=`700 ${z}px ${font}`}return z};
   g.fillStyle='#fff';g.font=`700 44px ${BC}`;g.fillText('Trainvo',80,120);g.fillStyle='#ff4d4d';g.fillRect(80,140,70,8);
   g.fillStyle='rgba(255,255,255,.75)';g.font=`500 34px ${IN}`;g.fillText(fDate(s.start),80,250);
