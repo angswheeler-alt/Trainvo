@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Trainvo</title>
-<meta name="trainvo-version" content="2026-12-23.2">
+<meta name="trainvo-version" content="2026-12-23.3">
 <script>try{var _th=localStorage.getItem('trainvo.theme');document.documentElement.dataset.theme=(_th==='light'||_th==='dark'||_th==='system')?_th:'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2343e8">
@@ -686,23 +686,117 @@ function normPiece(x){let note=[];
     rest=rest.replace(/^[,;]\s*/,'').trim();if(rest&&!/^each$/i.test(rest))note.push(rest);else if(rest)note.push('each hand');
     return' @ '+w});
   return{x:x.trim(),note:note.join(', ')}}
+
+// ---------- paste clean-up: turns the many ways people write workouts into lines the reader below understands ----------
+const EMO=/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu;
+const DIST=/(\d+(?:\.\d+)?)\s*(m|meters?|metres?|yd|yds|yards?|ft|feet|km|mi|miles?)(?![a-z])/i;
+// Markdown tables and "Exercise: X | Sets: 3 | Reps: 10" rows become plain lines.
+function csvCells(t){const c=[];let cur='',q=false;for(const ch of t){if(ch==='"'){q=!q;continue}if(ch===','&&!q){c.push(cur.trim());cur='';continue}cur+=ch}c.push(cur.trim());return c}
+function prepText(text){const out=[];let cols=null,csv=null;
+  const lines=String(text||'').replace(/\r/g,'').replace(/(\d)\s*[–—]\s*(\d)/g,'$1-$2').split('\n');
+  for(const raw of lines){let t=raw.trim();
+    // CSV: "Exercise,Sets,Reps,Weight" header then rows
+    if((t.match(/,/g)||[]).length>=2&&!/\|/.test(t)){const c=csvCells(t),low=c.map(x=>x.toLowerCase());
+      if(low.some(x=>/^(exercise|movement|lift|name)$/.test(x))&&low.some(x=>/sets?|reps?/.test(x))){csv=low;continue}
+      if(csv){const o={};csv.forEach((k,i)=>o[k]=c[i]||'');const nm=o.exercise||o.movement||o.lift||o.name||c[0];out.push(rowLine(nm,o.sets||o.set,o.reps||o.rep,o.weight||o.load||o.lbs||o.kg,[o.rest?'rest '+o.rest:'',o.notes||o.note||''].filter(Boolean).join(', ')));continue}}
+    else if(!t)csv=null;
+    if(!/\|/.test(t)||(t.match(/\|/g)||[]).length<2){cols=null;out.push(raw);continue}
+    const c=t.replace(/^\||\|$/g,'').split('|').map(x=>x.trim());
+    if(c.every(x=>/^:?-{2,}:?$/.test(x)||!x))continue;                                    // |---|---|
+    const kv=c.map(x=>x.match(/^([A-Za-z ]+?)\s*:\s*(.*)$/));
+    if(kv.filter(Boolean).length>=2){const o={};kv.forEach((m,i)=>{if(m)o[m[1].toLowerCase().trim()]=m[2].trim();else if(c[i])o.name=o.name||c[i]});
+      out.push(rowLine(o.exercise||o.name||o.movement||'',o.sets,o.reps,o.weight||o.load,[o.rest?'rest '+o.rest:'',o.notes||o.note||'',o.tempo?'tempo '+o.tempo:'',o.rpe?'RPE '+o.rpe:''].filter(Boolean).join(', ')));continue}
+    const low=c.map(x=>x.toLowerCase());
+    if(low.some(x=>/^(exercise|movement|lift|name)$/.test(x))&&low.some(x=>/sets?|reps?/.test(x))){cols=low;continue}
+    if(cols){const o={};cols.forEach((k,i)=>o[k]=c[i]||'');const nm=o.exercise||o.movement||o.lift||o.name||'';
+      if(!nm){out.push(raw);continue}
+      const sr=cols.find(k=>/set/.test(k)&&/rep/.test(k));
+      if(sr&&o[sr]){const m=o[sr].match(/(\d+)\s*[x×]\s*(.+)/i);if(m){o.sets=m[1];o.reps=m[2].trim()}}
+      out.push(rowLine(nm,o.sets||o.set,o.reps||o.rep,o.weight||o.load||o.lbs||o.kg,[o.rest?'rest '+o.rest:'',o.notes||o.note||o.cues||'',o.tempo?'tempo '+o.tempo:'',o.rpe?'RPE '+o.rpe:''].filter(Boolean).join(', ')));continue}
+    out.push(raw)}
+  return out.join('\n')}
+function rowLine(n,sets,reps,w,note){n=(n||'').trim();if(!n)return'';let l=n;
+  if(sets&&reps)l+=' '+String(sets).trim()+'x'+String(reps).trim();else if(reps)l+=' x '+reps;else if(sets)l+=' '+sets+' sets';
+  if(w&&/\d/.test(w))l+=' @ '+String(w).replace(/\s*(lbs?|kg)\s*$/i,'').trim();else if(w&&/bw|body/i.test(w))note=['Bodyweight',note].filter(Boolean).join(', ');
+  return note?l+' -- '+note:l}
+const secOf=v=>{const m=String(v).match(/(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?)\s*)?(s|sec|secs|seconds|m|min|mins|minutes|'|")?/i);if(!m)return 0;
+  const n=+(m[2]||m[1]);return /^m|'/i.test(m[3]||'')?Math.round(n*60):(m[3]?Math.round(n):(n<=10?Math.round(n*60):Math.round(n)))};
+function prepLine(t){const R={kind:'line',l:t,notes:[]};
+  let l=t.replace(EMO,' ').replace(/\*\*|__/g,'').replace(/^#+\s*/,'').replace(/^[-•*–·▪►✓✔→>]+\s*/,'').replace(/\s+/g,' ').trim();
+  l=l.replace(/^\*\s*/,'').replace(/\s*\*$/,'');
+  if(!l||/^[-=_*~]{3,}$/.test(l))return{kind:'skip'};
+  l=l.replace(/(\d)\s*[–—]\s*(\d)/g,'$1-$2');
+  l=l.replace(/^(warm[\s-]?up|cool[\s-]?down|mobility|activation|finisher)\s*\([^)]*\)\s*:/i,'$1:');
+  l=l.replace(/\b(\d{1,2}):([0-5]\d)\b(?!\s*(am|pm))/gi,(x,a,b)=>(+a*60+ +b)+'s').replace(/(\d+)\s*"/g,'$1s').replace(/(\d+)\s*'(?!\w)/g,'$1 min');
+  // A name followed by a date ("legs 12/22") is a day heading.
+  let hm=l.match(/^([A-Za-z][A-Za-z &+\/]*?)\s*[-–:,]?\s*(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)$/);
+  if(hm&&isHdrWords(hm[1]))return{kind:'header',name:hm[1][0].toUpperCase()+hm[1].slice(1)+' '+hm[2]};
+  // "135 lbs" or "40 lbs each" on its own line is the weight for the exercise above.
+  hm=l.match(/^@?\s*(\d+(?:\.\d+)?)\s*(lbs?|kg|#|pounds)\s*(each(?: hand| side)?|per (?:hand|side|arm)|total)?\s*$/i);
+  if(hm)return{kind:'weight',w:hm[1],note:hm[3]?(/^each$/i.test(hm[3])?'each hand':hm[3]):''};
+  // Hevy / Strong / app exports: "Set 1: 135 lbs x 10", "1: 225 lb × 5", "Set 2: 45 sec"
+  let m=l.match(/^(?:set\s*)?(\d{1,2})\s*[:.)]\s*(?:(\d+(?:\.\d+)?)\s*(lbs?|kg|#)?\s*[x×]\s*(\d+)|(\d+)\s*reps?|(\d+)\s*(s|sec|secs|seconds|min|mins)\b|(bw|bodyweight)\s*[x×]\s*(\d+))\s*(.*)$/i);
+  if(m&&(/^set/i.test(l)||m[2]||m[6])){const set={r:'',w:'',t:''};
+    if(m[2]){set.w=m[2];set.r=m[4]}else if(m[5])set.r=m[5];else if(m[6])set.t=String(/^m/i.test(m[7])?+m[6]*60:+m[6]);else if(m[9])set.r=m[9];
+    return{kind:'set',set}}
+  if(/^(warm[\s-]?up\s+sets?|working sets?)\s*:?\s*$/i.test(l))return{kind:'skip'};
+  // "Rest 90s", "rest: 2-3 min", "Rest 2 min between rounds"
+  m=l.match(/^rest(?:\s+period)?\b\s*[:\-–]?\s*(.+)$/i);
+  if(m&&/\d/.test(m[1])&&!/\d\s*[x×]\s*\d/.test(m[1]))return{kind:'rest',text:m[1].trim(),sec:secOf(m[1])};
+  // "Superset A:", "Circuit (3 rounds):", "Giant set x 4", "Tri-set"
+  m=l.match(/^(super\s*set|giant\s*set|tri[\s-]?set|circuit|emom|amrap|complex)\b\s*([A-Za-z0-9]{0,2})?\s*(?:\(([^)]*)\)|[-–:x×]\s*([^:]*))?\s*:?\s*$/i);
+  if(m){const info=(m[3]||m[4]||'').trim();const r=info.match(/(\d+)\s*(rounds?|sets?|x)?/i);
+    const kind=m[1].toLowerCase().replace(/\s|-/g,'');
+    const label=/^(circuit|emom|amrap|complex)$/.test(kind)?m[1][0].toUpperCase()+m[1].slice(1).toLowerCase()+(info?' ('+info+')':''):'';
+    return{kind:'group',rounds:r&&!/min/i.test(info)?Math.min(20,+r[1]):0,label}}
+  // Weights by percent or RPE are notes, not pounds.
+  l=l.replace(/@?\s*(\d+(?:\.\d+)?)\s*%\s*(?:of\s*)?(1\s*rm|max|e1rm|tm)?/i,(x,a,b)=>{R.notes.push(a+'%'+(b?' '+b.replace(/\s/g,'').toUpperCase():' 1RM'));return' '});
+  l=l.replace(/@\s*(?=(rpe|rir)\b)/i,'');
+  // "3 sets of 10 reps at 135 lbs", "4 sets x 8 reps", "15 reps x 3 sets", "3 rounds of 10"
+  l=l.replace(/(\d+)\s*(?:sets?|rounds?)\s*(?:of|x|×)\s*(\d+(?:\s*-\s*\d+)?)\s*(?:reps?)?/i,'$1x$2');
+  l=l.replace(/(\d+(?:\s*-\s*\d+)?)\s*reps?\s*(?:x|×|of)\s*(\d+)\s*(?:sets?|rounds?)/i,'$2x$1');
+  m=l.match(/^(\d+(?:\s*-\s*\d+)?)\s*reps?\s+(.+?)\s+[x×]\s*(\d+)\s*$/i);if(m)l=m[2]+' '+m[3]+'x'+m[1];
+  l=l.replace(/\b(\d+)\s*-\s*(\d+)\s*[x×]\s*(?=\d)/,(x,a,b)=>Math.max(+a,+b)+'x');      // "2-3 x 12" -> 3 sets
+  l=l.replace(/\b(lbs?|kg)\s+(dumbbells?|dbs?|kettlebells?|kbs?)\b/i,'$1');
+  // Set-by-set: "Squat 135x10, 185x8, 225x5" or "Leg Press: 270 x 12 / 360 x 10"
+  m=l.match(/^(.*?[A-Za-z][^\d]*?)[\s:\-–]+((?:\d+(?:\.\d+)?\s*(?:lbs?|kg)?\s*[x×]\s*\d+\s*[,\/;]\s*)+\d+(?:\.\d+)?\s*(?:lbs?|kg)?\s*[x×]\s*\d+)\s*(.*)$/i);
+  if(m){const pr=m[2].split(/\s*[,\/;]\s*/).map(x=>x.match(/(\d+(?:\.\d+)?)\s*(?:lbs?|kg)?\s*[x×]\s*(\d+)/i)).filter(Boolean);
+    const heavy=pr.some(x=>+x[1]>20);
+    if(heavy&&pr.length>=2){R.l=m[1].trim()+(m[3]?' '+m[3]:'');R.sets=pr.map(x=>({w:x[1],r:x[2],t:''}));R.hasSets=true;return R}}
+  // "3x12,10,8 @ 90" -> descending reps (a trailing number with lb/kg is a weight, not reps)
+  l=l.replace(/(\d+)\s*[x×]\s*(\d+(?:\s*,\s*\d+)+)(?!\s*[x×])(\s*(?:lbs?|kg|#))?/,(x,a,b,u)=>{let r=b.split(/\s*,\s*/);let tail='';if(u){tail=' '+r.pop()+u}
+    return r.length>1?a+' sets '+r.join(',')+tail:a+'x'+r[0]+tail});
+  // Distance: "Farmer Carry 3 x 40 yards", "Row 500m x 4", "Sled Push 4 x 20 yd"
+  m=l.match(DIST);
+  if(m&&!/\d\s*[x×]\s*\d+\s*(?:reps?)?\s*$/i.test(l.replace(m[0],''))||m&&/[x×]\s*\d+(?:\.\d+)?\s*(m|meters?|yd|yds|yards?|ft|feet|km|mi)\b/i.test(l)){
+    const dist=m[1]+' '+m[2].replace(/^(meters?|metres?)$/i,'m').replace(/^yards?|yds$/i,'yd').replace(/^feet$/i,'ft').replace(/^miles?$/i,'mi');
+    let x=l.replace(m[0],' ');
+    x=x.replace(/(\d+)\s*[x×]\s*(?=$|\s|\()/,'$1 sets ').replace(/^(.*?)\s*[x×]\s*(\d+)\s*$/,'$1 $2 sets').replace(/[x×]\s*(\d+)\s*(sets?|rounds?)?/i,' $1 sets ');
+    R.l=x.replace(/\s+/g,' ').trim();R.notes.push(dist);R.hasSets=/\d+\s*sets/.test(R.l);
+    if(/^(row|rowing|rower|erg)\b/i.test(R.l))R.rename='Rowing Machine';
+    else if(/^(run|running|jog)\b/i.test(R.l))R.rename='Run';
+    return R}
+  R.l=l;R.hasSets=/\d\s*[x×]\s*\d|\d+\s*(sets?|rounds?)\b/i.test(l);
+  if(!/\d/.test(l))R.bare=true;
+  return R}
 function parse(text){
   const T=parseTable(text);if(T)return T;
   const days=[];let curd=null,lastRaw='',sect='',lastG='';const pre={};
-  for(const raw of text.split(/\r?\n/)){
-    const tr=raw.trim();if(!tr)continue;
-    const gm=tr.replace(/^[-•*–·▪]\s*/,'').match(/^([A-Za-z])(\d)[.):]\s*/);
-    let l=tr.replace(/^#+\s*/,'').replace(/^[-•*–·▪]\s*/,'').replace(/^([A-Za-z]?\d+[.):]|[-•*–·▪])\s*/,'').trim();
-    if(!l)continue;
+  let grp=null,lastEx=null;
+  const one=(tr)=>{
+    let gm=tr.replace(/^[-•*–·▪]\s*/,'').match(/^([A-Za-z])(\d)[.):]\s*/);
+    const gm2=tr.match(/^(\d{1,2})([a-e])[.):]\s+/i);if(gm2)gm=[gm2[0],gm2[1],String(gm2[2].toLowerCase().charCodeAt(0)-96)];
+    let l=tr.replace(/^#+\s*/,'').replace(/^[-•*–·▪]\s*/,'').replace(/^([A-Za-z]?\d+[a-e]?[.):]|[A-Z][.)](?=\s)|[-•*–·▪])\s*/,'').trim();
+    if(!l)return;
     // "SS: A 3 x 8 + B 3 x 8" is a superset; "Finisher: ..." is a label, not part of a name.
     let ssLine=false,fin='';
     const pfx=l.match(/^(ss|superset|super set|finisher|circuit)\s*[:\-]\s*(?=\S)/i);
     if(pfx&&/\d/.test(l)){if(/^fin/i.test(pfx[1]))fin='Finisher';else if(/^circ/i.test(pfx[1]))fin='Circuit';else ssLine=true;l=l.slice(pfx[0].length).trim()}
     const wh=l.match(/^(warm[\s-]?ups?|cool[\s-]?downs?|mobility|activation)\b\s*(\(([^)]*)\))?\s*:?\s*$/i);
-    if(wh){sect=/^cool/i.test(wh[1])?'cooldown':'warmup';lastRaw='';continue}
+    if(wh){sect=/^cool/i.test(wh[1])?'cooldown':'warmup';lastRaw='';return}
     const digits=/\d/.test(l);
     const segs=l.split(/\s*[·|•]\s*/).filter(Boolean);
-    if(!/\d\s*[x×]\s*\d/.test(l)&&(segs.length>1&&isHdrWords(segs[0])||segs.some(x=>WD.test(x)))){sect='';curd={id:uid(),name:segs.filter(x=>!/^\d+\s*(min|mins|minutes|hr|hrs|hours?)$/i.test(x)).join(' · '),exercises:[]};days.push(curd);lastRaw='';continue}
+    if(!/\d\s*[x×]\s*\d/.test(l)&&(segs.length>1&&isHdrWords(segs[0])||segs.some(x=>WD.test(x)))){sect='';curd={id:uid(),name:segs.filter(x=>!/^\d+\s*(min|mins|minutes|hr|hrs|hours?)$/i.test(x)).join(' · '),exercises:[]};days.push(curd);lastRaw='';return}
     const lab=l.match(/^(warm[\s-]?up|cool[\s-]?down|finisher|mobility|activation)\s*:\s*/i);
     if(lab||l.split(/\.\s+(?=\S)/).filter(x=>/\d\s*[x×]\s*\d/.test(x)).length>1){
       if(!curd){curd={id:uid(),name:'Day 1',exercises:[]};days.push(curd)}
@@ -710,26 +804,57 @@ function parse(text){
       (lab?l.slice(lab[0].length):l).split(/\.\s+(?=\S)/).map(x=>x.replace(/\.\s*$/,'').trim()).filter(Boolean).forEach(x=>{
         if(kind){addSides(curd,kind,x);return}
         const ex=parseEx(x);let n=ex.name||x;ex.name=n[0].toUpperCase()+n.slice(1);curd.exercises.push(ex)});
-      lastRaw='';continue}
+      lastRaw='';return}
     const hdr=DAYRE.test(l)&&!/\d\s*[x×]\s*\d/.test(l)||!digits&&(/^#/.test(tr)||isHdrWords(l))||/:$/.test(l)&&!/\d\s*[x×]/.test(l)&&l.split(/\s+/).length<=5;
     const hname=l.replace(/:$/,'').trim();
-    if(hdr&&/^(warm[\s-]?ups?|cool[\s-]?downs?|mobility|activation)$/i.test(hname)){sect=/^cool/i.test(hname)?'cooldown':'warmup';lastRaw='';continue}
-    if(curd&&/^(main( lifts?| work| workout| sets?)?|workout|lifts?|accessor(y|ies)|strength|circuit|conditioning|finisher|superset\s*\w{0,2})$/i.test(hname)){sect='';lastRaw='';continue}
-    if(hdr){curd={id:uid(),name:/[a-z]/.test(hname)?hname:hname.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),exercises:[]};days.push(curd);sect='';lastRaw='';continue}
-    if(sect){addSides(curd||pre,sect,l);continue}
+    if(hdr&&/^(warm[\s-]?ups?|cool[\s-]?downs?|mobility|activation)$/i.test(hname)){sect=/^cool/i.test(hname)?'cooldown':'warmup';lastRaw='';return}
+    if(curd&&/^(main( lifts?| work| workout| sets?)?|workout|lifts?|accessor(y|ies)|strength|circuit|conditioning|finisher|superset\s*\w{0,2})$/i.test(hname)){sect='';lastRaw='';return}
+    if(hdr){curd={id:uid(),name:/[a-z]/.test(hname)?hname:hname.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),exercises:[]};days.push(curd);sect='';lastRaw='';return}
+    if(sect){addSides(curd||pre,sect,l);return}
     if(!curd){curd={id:uid(),name:'Day 1',exercises:[]};days.push(curd)}
     const parts=l.split(/\s+\+\s+/);
     if(parts.length>1||ssLine||fin||/\(/.test(l)||/\s(--|—|–)\s/.test(l)||/\d\s*\/\s*(side|leg|arm|each)\b/i.test(l)){
       parts.forEach((pc,k)=>{const {x,note}=normPiece(pc);const e=parseEx(x);if(!e.name)e.name='Exercise';
         e.notes=[k===0?fin:'',e.notes,note].filter(Boolean).join(' · ');if(k>0)e.ss=true;curd.exercises.push(e)});
-      lastG='';lastRaw='';continue}
+      lastG='';lastRaw='';return}
     let ex=parseEx(l);
     if(gm){const L=gm[1].toUpperCase();if(+gm[2]>1&&lastG===L)ex.ss=true;lastG=L}else lastG='';
     if(!ex.name&&lastRaw&&curd.exercises.length){curd.exercises.pop();ex=parseEx(lastRaw+' '+l);lastRaw=''}
     else lastRaw=/\d/.test(l)?'':l;
     if(!ex.name)ex.name='Exercise';
     curd.exercises.push(ex);
+  };
+  for(const raw of prepText(text).split(/\r?\n/)){
+    const t0=raw.trim();if(!t0){grp=null;continue}
+    const P=prepLine(t0);if(P.kind==='skip')continue;
+    const lastOf=()=>curd&&curd.exercises.length?curd.exercises[curd.exercises.length-1]:null;
+    if(P.kind==='set'){const e=lastOf();if(e){if(e._bare){e.sets=[];e._bare=false;e.type=P.set.t?'time':'reps'}e.sets.push(P.set);continue}}
+    if(P.kind==='rest'){const e=lastOf();
+      if(grp&&grp.first&&/round|circuit|set/i.test(P.text)){grp.first.notes=[grp.first.notes,'Rest '+P.text].filter(Boolean).join(' · ');continue}
+      if(e){if(P.sec&&!e.rest)e.rest=P.sec;if(!P.sec||/-|between/i.test(P.text))e.notes=[e.notes,'Rest '+P.text].filter(Boolean).join(' · ');continue}}
+    if(P.kind==='group'){grp={rounds:P.rounds,label:P.label,first:null,n:0};continue}
+    if(P.kind==='header'){curd={id:uid(),name:P.name,exercises:[]};days.push(curd);sect='';grp=null;continue}
+    if(P.kind==='weight'){const e=lastOf();if(e){e.sets.forEach(x=>{if(!x.w)x.w=P.w});if(P.note)e.notes=[e.notes,P.note].filter(Boolean).join(' · ');continue}}
+    if(/^(finisher|ss|super\s*set|cool[\s-]?down|warm[\s-]?up)\s*[:\-]/i.test(P.l))grp=null;
+    const d0=curd,n0=curd?curd.exercises.length:0;
+    one(P.l);
+    if(!curd||!curd.exercises.length)continue;
+    if(curd!==d0)grp=null;
+    const fresh=curd.exercises.slice(curd===d0?n0:0);
+    fresh.forEach((e,k)=>{
+      if(P.notes.length&&k===0)e.notes=[e.notes,...P.notes].filter(Boolean).join(' · ');
+      if(P.rename&&k===0)e.name=P.rename;
+      if(P.sets&&k===0){e.sets=P.sets.map(x=>({...x}));e.type=P.sets[0].t?'time':'reps'}
+      if(P.bare&&k===0)e._bare=true;
+      if(e.name&&e.name===e.name.toLowerCase())e.name=e.name.replace(/\b(rdl|sldl|ohp|db|kb|trx|ez|ssb|rfess|ghr)\b/g,x=>x.toUpperCase()).replace(/^./,c=>c.toUpperCase());
+      if(!P.hasSets&&e.type==='time'&&+((e.sets[0]||{}).t||0)>=300&&!grp)e.sets=e.sets.slice(0,1);
+      if(!e.rest){const rm=(e.notes||'').match(/\brest\s*:?\s*(\d+(?:\.\d+)?\s*(?:-\s*\d+)?\s*(?:s|sec|secs|seconds|m|min|mins|minutes)?)\b/i);if(rm)e.rest=secOf(rm[1])}
+      if(grp){if(grp.n>0)e.ss=true;else grp.first=e;grp.n++;
+        if(grp.rounds&&!P.hasSets){const tmp=e.sets[0]||{r:'',w:'',t:''};e.sets=Array.from({length:grp.rounds},()=>({...tmp}))}
+        if(grp.n===1&&grp.label)e.notes=[grp.label,e.notes].filter(Boolean).join(' · ')}
+    });
   }
+  days.forEach(d=>d.exercises.forEach(e=>{delete e._bare}));
   // A warm-up or cool-down written once before any day applies to every day that has none of its own.
   ['warmup','cooldown'].forEach(k=>{if((pre[k]||[]).length)days.forEach(d=>{if(!(d[k]||[]).length)d[k]=pre[k].map(x=>({...x}))})});
   return days.filter(d=>d.exercises.length||(d.warmup||[]).length);
@@ -1137,7 +1262,7 @@ function importV(){const I=S.imp,c=I.tpl?{name:'template',programs:[]}:S.clients
   <div id="tsug" class="tsug">${tSug()}</div>
   <div id="tprev">${tPrev()}</div>
   <div class="row" style="margin-top:12px"><button class="btn pri" data-a="iParse">Review and save</button></div></main>`;
-  if(!I.days)return head+`<main class="wrap"><p class="note">For ${esc(c.name)}. Paste it however you wrote it: notes, a text, or columns copied from a spreadsheet. One exercise per line reads best, with each day's name on its own line. You'll get a preview to fix anything before it's saved.</p>
+  if(!I.days)return head+`<main class="wrap"><p class="note">For ${esc(c.name)}. Paste it however you wrote it: notes, a text, a spreadsheet or table, a plan from ChatGPT, or a workout copied from apps like Hevy or Strong. Supersets, circuits, rest times and set-by-set weights all come through. Put each day's name on its own line. You'll get a preview to fix anything before it's saved.</p>
   <textarea data-f="itext" placeholder="Day 1 - Upper&#10;Bench Press 4x8 @ 135&#10;Lat Pulldown 3x12&#10;Plank 3x45s" aria-label="Workout text">${esc(I.text)}</textarea>
   <div class="row" style="margin-top:12px"><button class="btn pri" data-a="iParse">Preview</button><button class="btn" data-a="iExample">Use example</button></div></main>`;
   const ps=c.programs||[];const tot=I.days.reduce((a,d)=>a+d.exercises.length,0);
@@ -1278,7 +1403,7 @@ const HOW={};"Barbell Bench Press|Lie with eyes under the bar, feet flat, should
 function xKeyH(n){return(n||'').trim().toLowerCase()}
 // Trainer shorthand -> library names, so typed or pasted workouts still find their guide and demo.
 const LIBALIAS={'hamstring curl':'Seated Leg Curl','leg curl':'Seated Leg Curl','seated hamstring curl':'Seated Leg Curl','lying hamstring curl':'Lying Leg Curl',
-  'chest fly':'Cable Fly','dumbbell chest fly':'DB Fly','trx supported lunge':'Reverse Lunge','trx lunge':'Reverse Lunge','supported lunge':'Reverse Lunge','dumbbell fly':'DB Fly','db chest fly':'DB Fly','cable chest fly':'Cable Fly','fly':'Cable Fly','calf raise':'Standing Calf Raise','calf raises':'Standing Calf Raise',
+  'chest fly':'Cable Fly','dumbbell chest fly':'DB Fly','squat':'Back Squat','barbell squat':'Back Squat','calves':'Standing Calf Raise','calf':'Standing Calf Raise','tricep dips':'Triceps Dip','dips':'Chest Dip','dip':'Chest Dip','squats':'Back Squat','bench':'Bench Press','row':'Barbell Row','rows':'Barbell Row','curl':'DB Curl','curls':'DB Curl','lunges':'Walking Lunge','lunge':'Reverse Lunge','abduction machine':'Hip Abduction','abduction':'Hip Abduction','rower':'Rowing Machine','erg':'Rowing Machine','bike sprints':'Bike','sprints':'Bike','trx supported lunge':'Reverse Lunge','trx lunge':'Reverse Lunge','supported lunge':'Reverse Lunge','dumbbell fly':'DB Fly','db chest fly':'DB Fly','cable chest fly':'Cable Fly','fly':'Cable Fly','calf raise':'Standing Calf Raise','calf raises':'Standing Calf Raise',
   'crunch machine':'Ab Crunch Machine','machine crunch':'Ab Crunch Machine','ab machine':'Ab Crunch Machine','wrist ext':'Reverse Wrist Curl','wrist extension':'Reverse Wrist Curl',
   'reverse wrist curl':'Reverse Wrist Curl','tricep pushdown':'Triceps Pushdown','triceps rope pushdown':'Rope Pushdown','lat raise':'Lateral Raise','side raise':'Lateral Raise',
   'pulldown':'Lat Pulldown','leg ext':'Leg Extension','assault bike':'Air Bike','echo bike':'Air Bike','kettlebell swing':'KB Swing','kettlebell swings':'KB Swing','rower':'Rowing Machine','row machine':'Rowing Machine','erg':'Rowing Machine','skierg':'Ski Erg','pec stretch':'Doorway Chest Stretch','chest stretch':'Doorway Chest Stretch','figure 4 stretch':'Figure-4 Glute Stretch','figure four stretch':'Figure-4 Glute Stretch','figure 4':'Figure-4 Glute Stretch','lateral band walk':'Banded Lateral Walk','band walk':'Banded Lateral Walk','side band walk':'Banded Lateral Walk','suspension row':'TRX Row','ring row':'TRX Row','trx rows':'TRX Row','y raise':'Prone Y Raise','hip car':'Hip CARs','b stance rdl':'Kickstand RDL','staggered rdl':'Kickstand RDL','hip thrusts':'Hip Thrust','pull ups':'Pull-Up','chin ups':'Chin-Up','push ups':'Push-Up'};
