@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Trainvo</title>
-<meta name="trainvo-version" content="2026-12-23.1">
+<meta name="trainvo-version" content="2026-12-23.2">
 <script>try{var _th=localStorage.getItem('trainvo.theme');document.documentElement.dataset.theme=(_th==='light'||_th==='dark'||_th==='system')?_th:'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2343e8">
@@ -624,9 +624,13 @@ function fixAlts(e){(e.alts||[]).forEach(a=>{a.name=altName(a.name,e.name)});ret
 function fixDay(d){d.warmup=d.warmup||[];d.cooldown=d.cooldown||[];d.exercises.forEach(fixAlts);
   d.exercises=d.exercises.filter(e=>{const m=(e.name||'').match(/^(warm-up|cooldown):\s*(.*)$/i);if(!m)return true;
     const dose=e.sets.length>1||e.sets[0]&&(e.sets[0].r||e.sets[0].t)?exSum(e):'';(/^warm/i.test(m[1])?d.warmup:d.cooldown).push({name:m[2],dose:[dose,e.notes].filter(Boolean).join(' · ')});return false});return d}
+// "Hip flexor stretch, hamstring stretch, breathing x 5 min" is a list of short items.
+function addSides(d,kind,x){const ps=x.split(/\s*,\s*/).filter(Boolean);
+  if(ps.length>1&&ps.every(v=>v.split(/\s+/).length<=6)&&!/\d\s*[x×]\s*\d/.test(x))ps.forEach(v=>addSide(d,kind,v));else addSide(d,kind,x)}
 function addSide(d,kind,x){x=x.trim();if(!x)return;const ex=parseEx(x);let name=ex.name&&ex.name!=='Exercise'?ex.name:x;
   const i=x.indexOf(name);let dose=i>=0?(x.slice(0,i)+x.slice(i+name.length)):'';dose=dose.replace(/^[\s,:;\-–]+|[\s,:;\-–]+$/g,'').replace(/\(\s*\)/g,'').trim();
   if(!/\d/.test(x.replace(/\b90\s*\/\s*90\b/g,''))){name=x;dose=''}
+  name=name.replace(/\s+[x×]$/i,'').trim();dose=dose.replace(/^[x×]\s*/i,'').replace(/\/\s*side\b/i,' each side').trim();
   (d[kind]=d[kind]||[]).push({name:name[0].toUpperCase()+name.slice(1),dose})}
 const sideTxt=a=>(a||[]).map(w=>w.name+(w.dose?' · '+w.dose:'')).join('\n');
 const sideParse=t=>(t||'').split(/\n/).map(x=>x.trim()).filter(Boolean).map(x=>{const k=x.lastIndexOf(' · ');return k>0?{name:x.slice(0,k).trim(),dose:x.slice(k+3).trim()}:{name:x,dose:''}});
@@ -666,17 +670,25 @@ function parseTable(text){
   return days.filter(x=>x.exercises.length||x.warmup.length).length?days.filter(x=>x.exercises.length||x.warmup.length):null}
 // "Trap Bar Deadlift 3 x 8 (205)" style: move the bracket to "@ 205" and keep any words as a note.
 function normPiece(x){let note=[];
+  // "Name -- 3x10/side -- 25-30 lbs -- 2 sec pause" style
+  if(/\s(?:--|—|–)\s/.test(x)){const sg=x.split(/\s+(?:--|—|–)\s+/).map(v=>v.trim()).filter(Boolean);let nm=sg.shift(),st='',wt='';
+    sg.forEach(v=>{if(!st&&/^\d+\s*[x×]\s*\d/i.test(v))st=v;else if(!wt&&/^(\d+(\.\d+)?(\s*-\s*\d+(\.\d+)?)?\s*(lbs?|kg|#)?\b|bw$|bodyweight$)/i.test(v))wt=v;else note.push(v)});
+    x=nm+(st?' '+st:'')+(wt?' ('+wt+')':'')}
+  x=x.replace(/\b(lbs?|kg)\s*\/\s*side\b/gi,(m,u)=>{note.push('per side');return u});
+  x=x.replace(/(\d)\s*\/\s*(side|leg|arm|each)\b/gi,(m,d,w)=>{note.push(w.toLowerCase()==='each'?'each side':'per '+w.toLowerCase());return d});
+  x=x.replace(/\(\s*(bw|bodyweight)\s*\)\s*$/i,()=>{note.unshift('Bodyweight');return''});
   x=x.replace(/^([A-Za-z][^,]*?),\s*(?=\d)/,'$1 ');
   x=x.replace(/,\s*(minimal rest|no rest|rest [^,]+|each side|per side)\s*$/i,(m,a)=>{note.push(a);return''});
   x=x.replace(/\(([^)]*)\)?\s*$/,(m,a)=>{a=a.trim();const n=a.match(/^(\d+(?:\.\d+)?)\s*(?:lbs?|kg)?\b\s*(.*)$/i);
     if(!n){if(a&&!/^no weight/i.test(a))note.push(a);return''}
     if(/^assist/i.test(n[2])){note.push(n[1]+' lb assist');return''}
-    const rest=n[2].replace(/^[,;]\s*/,'').trim();if(rest&&!/^each$/i.test(rest))note.push(rest);else if(rest)note.push('each hand');
-    return' @ '+n[1]});
+    let w=n[1],rest=n[2];const rg=rest.match(/^-\s*(\d+(?:\.\d+)?)\s*(?:lbs?|kg)?\b\s*(.*)$/i);if(rg){note.unshift(w+'-'+rg[1]+' lb');rest=rg[2]}
+    rest=rest.replace(/^[,;]\s*/,'').trim();if(rest&&!/^each$/i.test(rest))note.push(rest);else if(rest)note.push('each hand');
+    return' @ '+w});
   return{x:x.trim(),note:note.join(', ')}}
 function parse(text){
   const T=parseTable(text);if(T)return T;
-  const days=[];let curd=null,lastRaw='',sect='',lastG='';
+  const days=[];let curd=null,lastRaw='',sect='',lastG='';const pre={};
   for(const raw of text.split(/\r?\n/)){
     const tr=raw.trim();if(!tr)continue;
     const gm=tr.replace(/^[-•*–·▪]\s*/,'').match(/^([A-Za-z])(\d)[.):]\s*/);
@@ -684,8 +696,10 @@ function parse(text){
     if(!l)continue;
     // "SS: A 3 x 8 + B 3 x 8" is a superset; "Finisher: ..." is a label, not part of a name.
     let ssLine=false,fin='';
-    const pre=l.match(/^(ss|superset|super set|finisher|circuit)\s*[:\-]\s*(?=\S)/i);
-    if(pre&&/\d/.test(l)){if(/^fin/i.test(pre[1]))fin='Finisher';else if(/^circ/i.test(pre[1]))fin='Circuit';else ssLine=true;l=l.slice(pre[0].length).trim()}
+    const pfx=l.match(/^(ss|superset|super set|finisher|circuit)\s*[:\-]\s*(?=\S)/i);
+    if(pfx&&/\d/.test(l)){if(/^fin/i.test(pfx[1]))fin='Finisher';else if(/^circ/i.test(pfx[1]))fin='Circuit';else ssLine=true;l=l.slice(pfx[0].length).trim()}
+    const wh=l.match(/^(warm[\s-]?ups?|cool[\s-]?downs?|mobility|activation)\b\s*(\(([^)]*)\))?\s*:?\s*$/i);
+    if(wh){sect=/^cool/i.test(wh[1])?'cooldown':'warmup';lastRaw='';continue}
     const digits=/\d/.test(l);
     const segs=l.split(/\s*[·|•]\s*/).filter(Boolean);
     if(!/\d\s*[x×]\s*\d/.test(l)&&(segs.length>1&&isHdrWords(segs[0])||segs.some(x=>WD.test(x)))){sect='';curd={id:uid(),name:segs.filter(x=>!/^\d+\s*(min|mins|minutes|hr|hrs|hours?)$/i.test(x)).join(' · '),exercises:[]};days.push(curd);lastRaw='';continue}
@@ -694,18 +708,18 @@ function parse(text){
       if(!curd){curd={id:uid(),name:'Day 1',exercises:[]};days.push(curd)}
       const kind=lab?(/^(warm|mob|act)/i.test(lab[1])?'warmup':/^cool/i.test(lab[1])?'cooldown':''):'';
       (lab?l.slice(lab[0].length):l).split(/\.\s+(?=\S)/).map(x=>x.replace(/\.\s*$/,'').trim()).filter(Boolean).forEach(x=>{
-        if(kind){addSide(curd,kind,x);return}
+        if(kind){addSides(curd,kind,x);return}
         const ex=parseEx(x);let n=ex.name||x;ex.name=n[0].toUpperCase()+n.slice(1);curd.exercises.push(ex)});
       lastRaw='';continue}
     const hdr=DAYRE.test(l)&&!/\d\s*[x×]\s*\d/.test(l)||!digits&&(/^#/.test(tr)||isHdrWords(l))||/:$/.test(l)&&!/\d\s*[x×]/.test(l)&&l.split(/\s+/).length<=5;
     const hname=l.replace(/:$/,'').trim();
-    if(hdr&&/^(warm[\s-]?ups?|cool[\s-]?downs?|mobility|activation)$/i.test(hname)){if(!curd){curd={id:uid(),name:'Day 1',exercises:[]};days.push(curd)}sect=/^cool/i.test(hname)?'cooldown':'warmup';lastRaw='';continue}
+    if(hdr&&/^(warm[\s-]?ups?|cool[\s-]?downs?|mobility|activation)$/i.test(hname)){sect=/^cool/i.test(hname)?'cooldown':'warmup';lastRaw='';continue}
     if(curd&&/^(main( lifts?| work| workout| sets?)?|workout|lifts?|accessor(y|ies)|strength|circuit|conditioning|finisher|superset\s*\w{0,2})$/i.test(hname)){sect='';lastRaw='';continue}
-    if(hdr){curd={id:uid(),name:hname,exercises:[]};days.push(curd);sect='';lastRaw='';continue}
-    if(sect&&curd){addSide(curd,sect,l);continue}
+    if(hdr){curd={id:uid(),name:/[a-z]/.test(hname)?hname:hname.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()),exercises:[]};days.push(curd);sect='';lastRaw='';continue}
+    if(sect){addSides(curd||pre,sect,l);continue}
     if(!curd){curd={id:uid(),name:'Day 1',exercises:[]};days.push(curd)}
     const parts=l.split(/\s+\+\s+/);
-    if(parts.length>1||ssLine||fin||/\(/.test(l)){
+    if(parts.length>1||ssLine||fin||/\(/.test(l)||/\s(--|—|–)\s/.test(l)||/\d\s*\/\s*(side|leg|arm|each)\b/i.test(l)){
       parts.forEach((pc,k)=>{const {x,note}=normPiece(pc);const e=parseEx(x);if(!e.name)e.name='Exercise';
         e.notes=[k===0?fin:'',e.notes,note].filter(Boolean).join(' · ');if(k>0)e.ss=true;curd.exercises.push(e)});
       lastG='';lastRaw='';continue}
@@ -716,6 +730,8 @@ function parse(text){
     if(!ex.name)ex.name='Exercise';
     curd.exercises.push(ex);
   }
+  // A warm-up or cool-down written once before any day applies to every day that has none of its own.
+  ['warmup','cooldown'].forEach(k=>{if((pre[k]||[]).length)days.forEach(d=>{if(!(d[k]||[]).length)d[k]=pre[k].map(x=>({...x}))})});
   return days.filter(d=>d.exercises.length||(d.warmup||[]).length);
 }
 
@@ -1262,7 +1278,7 @@ const HOW={};"Barbell Bench Press|Lie with eyes under the bar, feet flat, should
 function xKeyH(n){return(n||'').trim().toLowerCase()}
 // Trainer shorthand -> library names, so typed or pasted workouts still find their guide and demo.
 const LIBALIAS={'hamstring curl':'Seated Leg Curl','leg curl':'Seated Leg Curl','seated hamstring curl':'Seated Leg Curl','lying hamstring curl':'Lying Leg Curl',
-  'chest fly':'Cable Fly','dumbbell chest fly':'DB Fly','dumbbell fly':'DB Fly','db chest fly':'DB Fly','cable chest fly':'Cable Fly','fly':'Cable Fly','calf raise':'Standing Calf Raise','calf raises':'Standing Calf Raise',
+  'chest fly':'Cable Fly','dumbbell chest fly':'DB Fly','trx supported lunge':'Reverse Lunge','trx lunge':'Reverse Lunge','supported lunge':'Reverse Lunge','dumbbell fly':'DB Fly','db chest fly':'DB Fly','cable chest fly':'Cable Fly','fly':'Cable Fly','calf raise':'Standing Calf Raise','calf raises':'Standing Calf Raise',
   'crunch machine':'Ab Crunch Machine','machine crunch':'Ab Crunch Machine','ab machine':'Ab Crunch Machine','wrist ext':'Reverse Wrist Curl','wrist extension':'Reverse Wrist Curl',
   'reverse wrist curl':'Reverse Wrist Curl','tricep pushdown':'Triceps Pushdown','triceps rope pushdown':'Rope Pushdown','lat raise':'Lateral Raise','side raise':'Lateral Raise',
   'pulldown':'Lat Pulldown','leg ext':'Leg Extension','assault bike':'Air Bike','echo bike':'Air Bike','kettlebell swing':'KB Swing','kettlebell swings':'KB Swing','rower':'Rowing Machine','row machine':'Rowing Machine','erg':'Rowing Machine','skierg':'Ski Erg','pec stretch':'Doorway Chest Stretch','chest stretch':'Doorway Chest Stretch','figure 4 stretch':'Figure-4 Glute Stretch','figure four stretch':'Figure-4 Glute Stretch','figure 4':'Figure-4 Glute Stretch','lateral band walk':'Banded Lateral Walk','band walk':'Banded Lateral Walk','side band walk':'Banded Lateral Walk','suspension row':'TRX Row','ring row':'TRX Row','trx rows':'TRX Row','y raise':'Prone Y Raise','hip car':'Hip CARs','b stance rdl':'Kickstand RDL','staggered rdl':'Kickstand RDL','hip thrusts':'Hip Thrust','pull ups':'Pull-Up','chin ups':'Chin-Up','push ups':'Push-Up'};
