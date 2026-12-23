@@ -915,6 +915,55 @@ const STICK = (() => {
   }
   // ---------- which animation belongs to which exercise ----------
   // Keyed by the exact library name. An exercise only gets the animation drawn for it.
+
+  // ----- 25 more: suspension, warmup and activation, landmine, sandbag -----
+  const strap = (w, at) => line(at, w, 2, PC) + `<circle cx="${at[0]}" cy="${at[1]}" r="3.5" fill="${EQ}"/>` + line([w[0] - 4, w[1]], [w[0] + 4, w[1]], 4, PC);
+  const footStrap = (a, at) => line(at, a, 2, PC) + `<circle cx="${at[0]}" cy="${at[1]}" r="3.5" fill="${EQ}"/>` + `<circle cx="${a[0].toFixed(1)}" cy="${a[1].toFixed(1)}" r="4" fill="none" stroke="${PC}" stroke-width="2.5"/>`;
+  const kneeBand = J => { const k = J.legs[0].knee, k2 = J.legs[1].knee; return line(k, k2, 4, PC) + `<circle cx="${k[0].toFixed(1)}" cy="${k[1].toFixed(1)}" r="5" fill="none" stroke="${PC}" stroke-width="3"/>`; };
+  const bag = w => `<rect x="${(w[0] - 13).toFixed(1)}" y="${(w[1] - 6).toFixed(1)}" width="26" height="16" rx="7" fill="${PC}"/>`;
+  const lmBar = (at, extra) => J => { const w = J.arms[0].wr, d = Math.hypot(w[0] - at[0], w[1] - at[1]); return line(at, pt(at, w, d + (extra ?? 10)), 4, PC) + `<circle cx="${at[0]}" cy="${at[1]}" r="4" fill="${EQ}"/>` + Pr.plate(pt(at, w, d + (extra ?? 10) - 2), 8); };
+  const trxLean = (f, hands, o = {}) => ({ ...plank([126, G - 2], f, hands), foot: 150, ...o });
+  const trxRowEnd = (() => { const b = trxLean(104, [0, 0]); const J = solve({ ...b, hands: 'hang' }); return [J.sho[0] + 14, J.sho[1] + 16]; })();
+  Object.assign(P, {
+    trxRow: { kf: [trxLean(122, [168, 40]), { ...trxLean(104, trxRowEnd), elbow: IRE }], prop: J => strap(J.arms[0].wr, [176, 10]) },
+    trxPushUp: { kf: [{ ...plank([42, G - 26], 4, [146, G - 1]) }, { ...plank([42, G - 26], -8, [146, G - 1]) }], prop: J => footStrap(J.legs[0].ank, [34, 10]) },
+    trxHamCurl: { kf: [{ hip: [92, 158], sho: [48, G - 6], feet: [[148, G - 24], [151, G - 24]], knee: 1, foot: 130, arms: [[88, 90]] },
+                       { hip: [94, 146], sho: [48, G - 6], feet: [[116, G - 30], [119, G - 30]], knee: 1, foot: 130, arms: [[86, 90]] }],
+      prop: J => footStrap(J.legs[0].ank, [150, 10]) },
+    trxPike: { kf: [{ ...plank([46, G - 26], 6, [146, G - 1]) }, { hip: [98, 104], t: 34, feet: [[56, G - 30], [59, G - 30]], knee: 1, foot: 80, hands: [[140, G - 1], [143, G - 1]], elbow: -1 }],
+      prop: J => footStrap(J.legs[0].ank, [44, 10]) },
+    trxYRaise: { kf: [{ ...trxLean(118, [0, 0]), hands: undefined, arms: [[128, 128]] }, { ...trxLean(106, [0, 0]), hands: undefined, arms: [[166, 166]] }],
+      prop: J => strap(J.arms[0].wr, [186, 6]) + strap(J.arms[1].wr, [186, 6]) },
+    scapPushUp: { focus: [128, 150, 1.5], kf: [plank([40, G - 4], 21.5, [146, G - 1]), plank([40, G - 4], 24.5, [146, G - 1])] },
+    landmineRow: { kf: [{ hip: [82, HS + 8], t: 118, feet: [[100, G - 2], [104, G - 2]], knee: 1, hands: [[112, 170]] },
+                        { hip: [82, HS + 8], t: 118, feet: [[100, G - 2], [104, G - 2]], knee: 1, hands: [rowHand([82, HS + 8], 118)], elbow: RE }], prop: lmBar([24, G - 3]) },
+    landmineSquat: { kf: [{ ...STAND, hands: [[s0[0] + 16, s0[1] + 6]], elbow: -1 }, { hip: [80, 150], t: 162, feet: F, hands: [[108, 112]], elbow: -1 }], prop: lmBar([182, G - 3], 4) },
+    overheadSquat: { kf: [{ ...STAND, feet: [[98, G - 2], [104, G - 2]], arms: [[182, 182]] }, { hip: [80, 152], t: 156, feet: [[98, G - 2], [104, G - 2]], arms: [[190, 190]] }], prop: 'bar' },
+    zercherSquat: { kf: [{ ...STAND, arms: [[24, 160]] }, { hip: [82, 150], t: 166, feet: F, arms: [[34, 168]] }], prop: J => Pr.plate(add(J.arms[0].el, [6, -3]), 9) },
+    smithRdl: { kf: [{ ...STAND, hands: [[104, 146]] }, { hip: [76, HS + 2], t: 108, feet: F, hands: [[106, 172]] }], prop: 'bar', scene: () => S.rails(105) },
+    kickstandRdl: { kf: [{ ...STAND, feet: [[102, G - 2], [82, G - 5]], foot: [90, 40] }, { hip: [86, HS + 4], t: 102, feet: [[102, G - 2], [74, G - 8]], foot: [90, 40], hands: [[112, 166], [115, 166]] }], prop: 'db2' },
+    bandedGluteBridge: { kf: [{ hip: [92, G - 6], sho: [48, G - 6], feet: [[126, G - 2], [129, G - 2]], knee: 1, arms: [[88, 90]] }, { hip: [94, 150], sho: [48, G - 8], feet: [[126, G - 2], [129, G - 2]], knee: 1, arms: [[86, 90]] }], prop: kneeBand },
+    toeTouches: { kf: [{ ...LY, t: -92, feet: [[112, 114], [114, 114]], foot: 180, arms: [[148, 150]] }, { ...LY, t: -118, feet: [[112, 114], [114, 114]], foot: 180, arms: [[132, 134]] }] },
+    sandbagCarry: { cycle: ph => carry(ph, { hands: [[s0[0] + 16, s0[1] + 12], [s0[0] + 19, s0[1] + 12]] }), period: 1300, prop: J => bag(J.arms[0].wr) },
+    sandbagClean: { kf: [{ hip: [76, 150], t: 122, feet: F, knee: 1, hands: [[112, G - 10]] }, { ...STAND, hands: [[s0[0] + 16, s0[1] + 12]] }], prop: J => bag(J.arms[0].wr) },
+    skiErg: { period: 1500, kf: [{ ...STAND, t: 176, hands: [[118, 34], [121, 34]] }, { hip: [88, HS + 8], t: 132, feet: F, knee: 1, hands: [[114, 156], [117, 156]] }],
+      prop: J => Pr.cable(J.arms[0].wr, [150, 26]) + Pr.cable(J.arms[1].wr, [150, 26]), scene: () => S.tower(154) },
+    monsterWalk: { period: 2400, kf: [{ hip: [96, 146], t: 168, feet: [[118, G - 2], [80, G - 2]], knee: 1, hands: [[102, 140], [105, 140]] }, { hip: [102, 146], t: 168, feet: [[104, G - 2], [104, G - 2]], knee: 1, hands: [[108, 140], [111, 140]] },
+                           { hip: [96, 146], t: 168, feet: [[80, G - 2], [118, G - 2]], knee: 1, hands: [[102, 140], [105, 140]] }, { hip: [92, 146], t: 168, feet: [[96, G - 2], [96, G - 2]], knee: 1, hands: [[98, 140], [101, 140]] }], prop: kneeBand },
+    legSwings: { period: 1600, cycle: ph => { const a = 8 + 52 * Math.sin(2 * Math.PI * ph); return { ...STAND, feet: [[100, G - 2], add([97, HS], dir(a, LEG - 1))], knee: [1, 1], foot: [90, a + 90], hands: [[104, 138], [107, 138]] }; } },
+    armCircles: { view: 'front', period: 1400, kf: [{ ...FS, arms: [[-76, -76], [76, 76]] }, { ...FS, arms: [[-90, -90], [90, 90]] }, { ...FS, arms: [[-104, -104], [104, 104]] }, { ...FS, arms: [[-90, -90], [90, 90]] }] },
+    inchworm: { period: 6000, kf: [{ ...STAND, hip: [57, HS], feet: [[60, G - 2], [64, G - 2]] }, { hip: [60, HS - 2], t: 14, feet: [[60, G - 2], [64, G - 2]], knee: 1, hands: [[84, G - 1], [87, G - 1]] },
+                        { hip: [84, 120], t: 31, feet: [[60, G - 2], [64, G - 2]], knee: 1, foot: 70, hands: [[124, G - 1], [127, G - 1]] }, { ...plank([60, G - 4], 23, [166, G - 1]) },
+                        { hip: [84, 120], t: 31, feet: [[60, G - 2], [64, G - 2]], knee: 1, foot: 70, hands: [[124, G - 1], [127, G - 1]] }, { hip: [60, HS - 2], t: 14, feet: [[60, G - 2], [64, G - 2]], knee: 1, hands: [[84, G - 1], [87, G - 1]] }] },
+    spidermanLunge: { period: 3200, cycle: ph => { const u = 0.5 - 0.5 * Math.cos(2 * Math.PI * ph); const b = plank([44, G - 4], 23 - 8 * u, [148, G - 1]);
+      const f = [47 + 87 * u, G - 4 - 34 * Math.sin(Math.PI * u) + u]; const up = ik(b.hip, f, L.th, L.sh, 1)[1] < ik(b.hip, f, L.th, L.sh, -1)[1] ? 1 : -1;
+      return { ...b, feet: [[44, G - 4], f], knee: [1, up], foot: [66, 66 + 24 * u] }; } },
+    cossackSquat: { view: 'front', period: 3600, kf: [{ ...FS, feet: [[62, G - 2], [138, G - 2]], hip: [100, 120], hands: [[96, 104], [104, 104]] }, { ...FS, feet: [[62, G - 2], [138, G - 2]], hip: [78, 156], t: 174, knee: [1, 1], hands: [[82, 132], [90, 132]] },
+                            { ...FS, feet: [[62, G - 2], [138, G - 2]], hip: [100, 120], hands: [[96, 104], [104, 104]] }, { ...FS, feet: [[62, G - 2], [138, G - 2]], hip: [122, 156], t: 186, knee: [-1, -1], hands: [[110, 132], [118, 132]] }] },
+    proneYRaise: { kf: [{ hip: [96, G - 6], t: 90, feet: [[26, G - 4], [28, G - 4]], foot: 0, arms: [[96, 94]] }, { hip: [96, G - 6], t: 95, feet: [[26, G - 4], [28, G - 4]], foot: 0, arms: [[116, 114]] }] },
+    hipCARs: { period: 4400, kf: [{ ...STAND, hands: [[104, 138], [107, 138]] }, { ...STAND, feet: [[100, G - 2], [133, 154]], knee: [1, 1], foot: [90, 90], hands: [[104, 138], [107, 138]] },
+                       { ...STAND, feet: [[100, G - 2], [106, 148]], knee: [1, 1], foot: [90, 60], hands: [[104, 138], [107, 138]] }, { ...STAND, t: 184, feet: [[100, G - 2], [56, 140]], knee: [1, -1], foot: [90, 200], hands: [[104, 138], [107, 138]] }] },
+  });
   const BIND = {
     'Barbell Bench Press': 'bench', 'Incline Barbell Bench Press': 'inclineBench', 'Decline Bench Press': 'declineBench', 'DB Bench Press': 'dbBench',
     'Incline DB Press': 'inclineDb', 'Machine Chest Press': 'machinePress', 'Smith Machine Bench Press': 'smithBench', 'Cable Fly': 'cableFly',
@@ -924,6 +973,31 @@ const STICK = (() => {
     'Wall Push-Up': 'wallPushup', 'Close Grip Push-Up': 'closePushup', 'Incline Machine Press': 'inclineMachine', 'Svend Press': 'svendPress',
     'Barbell Row': 'row', 'Lat Pulldown': 'pulldown', 'Overhead Press': 'press', 'DB Curl': 'curl', 'Goblet Squat': 'squat', 'Split Squat': 'lunge',
     'Romanian Deadlift': 'hinge', 'Hip Thrust': 'thrust', 'Crunch': 'crunch', 'Treadmill Walk': 'walk', 'Treadmill': 'walk',
+    'TRX Row': 'trxRow',
+    'Landmine Row': 'landmineRow',
+    'TRX Push-Up': 'trxPushUp',
+    'TRX Y-Raise': 'trxYRaise',
+    'Scap Push-Up': 'scapPushUp',
+    'Landmine Squat': 'landmineSquat',
+    'Overhead Squat': 'overheadSquat',
+    'Zercher Squat': 'zercherSquat',
+    'TRX Hamstring Curl': 'trxHamCurl',
+    'Smith Machine RDL': 'smithRdl',
+    'Kickstand RDL': 'kickstandRdl',
+    'Banded Glute Bridge': 'bandedGluteBridge',
+    'TRX Pike': 'trxPike',
+    'Toe Touches': 'toeTouches',
+    'Sandbag Carry': 'sandbagCarry',
+    'Sandbag Clean': 'sandbagClean',
+    'Ski Erg': 'skiErg',
+    'Monster Walk': 'monsterWalk',
+    'Leg Swings': 'legSwings',
+    'Arm Circles': 'armCircles',
+    'Inchworm': 'inchworm',
+    'Spiderman Lunge': 'spidermanLunge',
+    'Cossack Squat': 'cossackSquat',
+    'Prone Y Raise': 'proneYRaise',
+    'Hip CARs': 'hipCARs',
     'Incline Smith Machine Press': 'inclineSmith',
     'Decline DB Press': 'declineDb',
     'DB Squeeze Press': 'squeezePress',
