@@ -11,6 +11,10 @@
 //   POST /subscribe {back}   trainer  -> {url} start the Trainvo subscription
 //   POST /portal {back}      trainer  -> {url} manage / cancel the subscription
 //   POST /webhook            Stripe   -> marks payments paid, adds the sessions, updates the plan
+// Trainer payout accounts use Accounts v2: Stripe collects its fees from the trainer and Stripe (not Trainvo) is
+// liable for negative balances (losses_collector: stripe). Client payments are direct charges on the trainer's account.
+// Every request pins API_VERSION, and create calls send an idempotency key so a retry never makes a duplicate.
+// Webhooks re-fetch the object from Stripe before changing anything, so a late or repeated event can't apply stale data.
 // Secrets: STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET (platform events), STRIPE_CONNECT_WEBHOOK_SECRET (connected
 // account events), STRIPE_PRICE_ID (the Trainvo monthly price). Use test keys (sk_test_...) until launch.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -22,6 +26,7 @@ const APP = 'https://trainvo.app/';
 // Pricing: free up to FREE_CLIENTS clients, Trainvo Pro (STRIPE_PRICE_ID, $19/month) unlimited, 30-day trial.
 // No platform fee on client payments: checkout sessions never set application_fee_amount.
 const TRIAL_DAYS = 30, FREE_CLIENTS = 5;
+const API_VERSION = '2026-11-18.endive';
 const ALLOWED = ['https://trainvo.app', 'https://www.trainvo.app', 'https://angswheeler-alt.github.io', 'capacitor://localhost'];
 
 function cors(origin: string | null) {
@@ -41,14 +46,36 @@ function form(o: Record<string, unknown>, pre = '', out = new URLSearchParams())
   return out;
 }
 // deno-lint-ignore no-explicit-any
-async function stripe(path: string, body?: Record<string, unknown>, account?: string, method = 'POST'): Promise<any> {
-  const h: Record<string, string> = { Authorization: `Bearer ${KEY}` };
+async function stripe(path: string, body?: Record<string, unknown>, account?: string, method = 'POST', idem?: string): Promise<any> {
+  const h: Record<string, string> = { Authorization: `Bearer ${KEY}`, 'Stripe-Version': API_VERSION };
   if (account) h['Stripe-Account'] = account;
+  if (idem) h['Idempotency-Key'] = idem;
   if (body) h['Content-Type'] = 'application/x-www-form-urlencoded';
   const r = await fetch(`https://api.stripe.com/v1/${path}`, { method: body ? 'POST' : method, headers: h, body: body ? form(body) : undefined });
   const d = await r.json();
   if (!r.ok) throw new Error(`stripe ${path} ${r.status}: ${d?.error?.message ?? ''}`);
   return d;
+}
+// Accounts v2 takes JSON bodies.
+// deno-lint-ignore no-explicit-any
+async function stripe2(path: string, body?: Record<string, unknown>, idem?: string): Promise<any> {
+  const h: Record<string, string> = { Authorization: `Bearer ${KEY}`, 'Stripe-Version': API_VERSION, 'Content-Type': 'application/json' };
+  if (idem) h['Idempotency-Key'] = idem;
+  const r = await fetch(`https://api.stripe.com/v2/${path}`, { method: body ? 'POST' : 'GET', headers: h, body: body ? JSON.stringify(body) : undefined });
+  const d = await r.json();
+  if (!r.ok) throw new Error(`stripe v2 ${path} ${r.status}: ${d?.error?.message ?? ''}`);
+  return d;
+}
+// Short stable key: same operation + same inputs within a 10-minute window = same Stripe object (stops double taps).
+async function idemKey(...parts: unknown[]) {
+  const win = Math.floor(Date.now() / 600000);
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode([...parts, win].join('|')));
+  return Array.from(new Uint8Array(buf)).slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+// Can this trainer take card payments yet? v2 accounts report it on the merchant configuration; older v1 accounts on charges_enabled.
+async function chargesReady(acct: string): Promise<boolean> {
+  try { const a = await stripe2(`core/accounts/${acct}?include=configuration.merchant`); return a?.configuration?.merchant?.capabilities?.card_payments?.status === 'active'; }
+  catch { try { const a = await stripe(`accounts/${acct}`, undefined, undefined, 'GET'); return !!a.charges_enabled; } catch { return false; } }
 }
 
 async function trainerFrom(req: Request) {
@@ -79,9 +106,14 @@ async function verify(raw: string, sig: string | null): Promise<boolean> {
 }
 
 // deno-lint-ignore no-explicit-any
-async function onCheckoutDone(s: any) {
+async function onCheckoutDone(ev: any) {
+  // Re-fetch the session (on the trainer's account for package payments) instead of trusting the event body.
+  const s = await stripe(`checkout/sessions/${ev.data.object.id}`, undefined, ev.account || undefined, 'GET');
+  if (s.payment_status !== 'paid') return;
   const m = s.metadata ?? {};
   if (m.kind === 'package') {
+    const { data: rec } = await db.from('payments').select('amount, trainer_id').eq('id', s.id).maybeSingle();
+    if (rec && (rec.amount !== s.amount_total || rec.trainer_id !== m.trainer_id)) { console.error('payment mismatch', s.id); return; }
     const { data: pay } = await db.from('payments').select('status').eq('id', s.id).maybeSingle();
     if (pay?.status === 'paid') return;                                  // Stripe can send an event twice
     const { data: c } = await db.from('clients').select('id, data').eq('id', m.client_id).eq('trainer_id', m.trainer_id).maybeSingle();
@@ -100,7 +132,8 @@ async function onCheckoutDone(s: any) {
   }
 }
 // deno-lint-ignore no-explicit-any
-async function onSubscription(sub: any) {
+async function onSubscription(subId: string) {
+  const sub = await stripe(`subscriptions/${subId}`, undefined, undefined, 'GET');
   const live = ['active', 'trialing', 'past_due'].includes(sub.status);
   const until = sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end;
   await db.from('trainers').update({ plan: live ? 'pro' : null, plan_until: until ? new Date(until * 1000).toISOString() : null }).eq('stripe_customer', sub.customer);
@@ -115,8 +148,16 @@ Deno.serve(async (req) => {
       const raw = await req.text();
       if (!(await verify(raw, req.headers.get('Stripe-Signature')))) return new Response('bad signature', { status: 400 });
       const ev = JSON.parse(raw);
-      if (ev.type === 'checkout.session.completed' && ev.data.object.payment_status === 'paid') await onCheckoutDone(ev.data.object);
-      else if (ev.type?.startsWith('customer.subscription.')) await onSubscription(ev.data.object);
+      const o = ev.data?.object ?? {};
+      if (ev.type === 'checkout.session.completed') {
+        await onCheckoutDone(ev);
+        if (o.mode === 'subscription' && o.subscription) await onSubscription(o.subscription);
+      } else if (ev.type?.startsWith('customer.subscription.')) await onSubscription(o.id);
+      else if (ev.type === 'invoice.paid' || ev.type === 'invoice.payment_failed') {
+        // Renewal worked or failed: refresh the plan from the subscription's current status.
+        const subId = o.parent?.subscription_details?.subscription ?? o.subscription;
+        if (subId) await onSubscription(typeof subId === 'string' ? subId : subId.id);
+      }
       return new Response('ok');
     }
     if (!KEY) return json({ configured: false }, origin);
@@ -132,13 +173,14 @@ Deno.serve(async (req) => {
       const amount = Math.round(Number(r.amount) * 100), n = Math.round(Number(r.n) || 0);
       if (!(amount >= 100 && amount <= 1000000)) return json({ error: 'amount' }, origin, 400);
       const back = safeBack(b.back);
+      if (!(await chargesReady(t.stripe_account))) return json({ error: 'trainer_not_ready' }, origin, 400);
       const s = await stripe('checkout/sessions', {
         mode: 'payment',
         line_items: { 0: { quantity: 1, price_data: { currency: 'usd', unit_amount: amount, product_data: { name: n ? `${n} training session${n === 1 ? '' : 's'} with ${t.name || 'your trainer'}` : (r.note || 'Training') } } } },
         metadata: { kind: 'package', client_id: c.id, trainer_id: t.id, req_id: r.id, n },
         payment_intent_data: { metadata: { kind: 'package', client_id: c.id, trainer_id: t.id } },
         success_url: `${back}#paid=ok`, cancel_url: `${back}#paid=cancel`,
-      }, t.stripe_account);
+      }, t.stripe_account, 'POST', await idemKey('pkg', c.id, r.id, amount, n, back));
       await db.from('payments').upsert({ id: s.id, trainer_id: t.id, client_id: c.id, kind: 'package', amount, status: 'pending', meta: { n, req: r.id } });
       return json({ url: s.url }, origin);
     }
@@ -150,7 +192,7 @@ Deno.serve(async (req) => {
 
     if (path === '/status') {
       let charges = false;
-      if (t.stripe_account) { try { const a = await stripe(`accounts/${t.stripe_account}`, undefined, undefined, 'GET'); charges = !!a.charges_enabled; } catch { /* keep false */ } }
+      if (t.stripe_account) charges = await chargesReady(t.stripe_account);
       let price = null;
       if (PRICE) { try { const p = await stripe(`prices/${PRICE}`, undefined, undefined, 'GET'); price = { amount: p.unit_amount, interval: p.recurring?.interval }; } catch { /* none */ } }
       return json({ configured: true, test: KEY.startsWith('sk_test_'), connected: !!t.stripe_account, charges, plan: t.plan, plan_until: t.plan_until, sub_price: price, trial_days: TRIAL_DAYS, free_clients: FREE_CLIENTS, trial_ok: !t.stripe_customer || !(await stripe(`subscriptions?customer=${t.stripe_customer}&status=all&limit=1`, undefined, undefined, 'GET').catch(() => ({ data: [] }))).data?.length }, origin);
@@ -158,33 +200,52 @@ Deno.serve(async (req) => {
     if (path === '/connect') {
       let acct = t.stripe_account;
       if (!acct) {
-        const a = await stripe('accounts', { type: 'express', email: t.email, business_type: 'individual', capabilities: { card_payments: { requested: true }, transfers: { requested: true } }, metadata: { trainer_id: t.id } });
+        const a = await stripe2('core/accounts', {
+          contact_email: t.email, display_name: t.name || undefined, dashboard: 'express',
+          identity: { country: 'us', entity_type: 'individual' },
+          configuration: { merchant: { capabilities: { card_payments: { requested: true } } } },
+          defaults: { currency: 'usd', locales: ['en-US'], responsibilities: { fees_collector: 'stripe', losses_collector: 'stripe' } },
+          metadata: { trainer_id: t.id },
+        }, `acct-${t.id}`);
         acct = a.id;
         await db.from('trainers').update({ stripe_account: acct }).eq('id', t.id);
       }
-      const link = await stripe('account_links', { account: acct, type: 'account_onboarding', refresh_url: `${back}#pay=retry`, return_url: `${back}#pay=linked` });
-      return json({ url: link.url }, origin);
+      let url = '';
+      try {
+        const link = await stripe2('core/account_links', { account: acct, use_case: { type: 'account_onboarding', account_onboarding: { configurations: ['merchant'], refresh_url: `${back}#pay=retry`, return_url: `${back}#pay=linked` } } });
+        url = link.url;
+      } catch (e) {
+        if (!String(e).includes(' 400') && !String(e).includes(' 404')) throw e;   // older v1 account: use v1 links
+        url = (await stripe('account_links', { account: acct, type: 'account_onboarding', refresh_url: `${back}#pay=retry`, return_url: `${back}#pay=linked` })).url;
+      }
+      return json({ url }, origin);
     }
     if (path === '/dashboard') {
       if (!t.stripe_account) return json({ error: 'not_connected' }, origin, 400);
-      const l = await stripe(`accounts/${t.stripe_account}/login_links`, {});
-      return json({ url: l.url }, origin);
+      try {
+        const l = await stripe2('core/account_links', { account: t.stripe_account, use_case: { type: 'account_dashboard', account_dashboard: { refresh_url: `${back}#pay=dash` } } });
+        return json({ url: l.url }, origin);
+      } catch {
+        const l = await stripe(`accounts/${t.stripe_account}/login_links`, {});
+        return json({ url: l.url }, origin);
+      }
     }
     if (path === '/subscribe') {
       if (!PRICE) return json({ error: 'no_price' }, origin, 400);
       let cus = t.stripe_customer;
-      if (!cus) { const c = await stripe('customers', { email: t.email, name: t.name || undefined, metadata: { trainer_id: t.id } }); cus = c.id; await db.from('trainers').update({ stripe_customer: cus }).eq('id', t.id); }
+      if (!cus) { const c = await stripe('customers', { email: t.email, name: t.name || undefined, metadata: { trainer_id: t.id } }, undefined, 'POST', `cus-${t.id}`); cus = c.id; await db.from('trainers').update({ stripe_customer: cus }).eq('id', t.id); }
       // One 30-day free trial per trainer: only if this customer never had a subscription.
       const prior = await stripe(`subscriptions?customer=${cus}&status=all&limit=1`, undefined, undefined, 'GET');
       const trial = !(prior?.data?.length);
       const s = await stripe('checkout/sessions', { mode: 'subscription', customer: cus, client_reference_id: t.id, line_items: { 0: { price: PRICE, quantity: 1 } },
         subscription_data: trial ? { trial_period_days: TRIAL_DAYS, metadata: { trainer_id: t.id } } : { metadata: { trainer_id: t.id } },
-        metadata: { kind: 'subscription' }, success_url: `${back}#sub=ok`, cancel_url: `${back}#sub=cancel` });
+        metadata: { kind: 'subscription' }, success_url: `${back}#sub=ok`, cancel_url: `${back}#sub=cancel` },
+        undefined, 'POST', await idemKey('sub', t.id, cus, trial, back));
       return json({ url: s.url }, origin);
     }
     if (path === '/portal') {
       if (!t.stripe_customer) return json({ error: 'no_customer' }, origin, 400);
-      const s = await stripe('billing_portal/sessions', { customer: t.stripe_customer, return_url: back });
+      const s = await stripe('billing_portal/sessions', { customer: t.stripe_customer, return_url: back }, undefined, 'POST', await idemKey('portal', t.id, back));
       return json({ url: s.url }, origin);
     }
     return json({ error: 'not_found' }, origin, 404);
