@@ -1,11 +1,13 @@
-// Trainvo wearables: connects a WHOOP or Oura account and imports its workouts into the person's Trainvo history.
+// Trainvo wearables: connects WHOOP or Oura (imports their workouts into Trainvo history) and Strava (posts finished
+// Trainvo workouts there, with every set, rep and weight in the description).
 // Routes (all under /functions/v1/wearables):
 //   GET  /providers                         -> which providers are set up (have client id + secret)
 //   POST /start {provider, ct} | {provider, cid} + trainer login -> {url} of the WHOOP/Oura approval page
 //   GET  /callback?code&state               -> finishes the approval, stores tokens, first sync, back to the app
 //   POST /sync {ct} | {cid} with Authorization: Bearer <trainer jwt>  -> import new workouts (throttled to 30 min)
 //   POST /disconnect {provider, ct} | {provider, cid} + trainer jwt
-// Secrets: WHOOP_CLIENT_ID, WHOOP_CLIENT_SECRET, OURA_CLIENT_ID, OURA_CLIENT_SECRET (set in Supabase, never in code).
+//   POST /push {ct} | {cid} + trainer jwt, {s: {id, name, start, end, local, unit, exercises}} -> post one workout to Strava
+// Secrets: WHOOP_CLIENT_ID/SECRET, OURA_CLIENT_ID/SECRET, STRAVA_CLIENT_ID/SECRET (set in Supabase, never in code).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const URL_ = Deno.env.get('SUPABASE_URL')!;
@@ -15,7 +17,7 @@ const SELF = `${URL_}/functions/v1/wearables`;
 const APP = 'https://trainvo.app/';
 const ALLOWED = ['https://trainvo.app', 'https://www.trainvo.app', 'https://angswheeler-alt.github.io', 'capacitor://localhost'];
 
-type Prov = 'whoop' | 'oura';
+type Prov = 'whoop' | 'oura' | 'strava';
 const P = {
   whoop: {
     auth: 'https://api.prod.whoop.com/oauth/oauth2/auth',
@@ -26,6 +28,11 @@ const P = {
     auth: 'https://cloud.ouraring.com/oauth/authorize',
     token: 'https://api.ouraring.com/oauth/token',
     scope: 'workout',
+  },
+  strava: {
+    auth: 'https://www.strava.com/oauth/authorize',
+    token: 'https://www.strava.com/oauth/token',
+    scope: 'activity:write',
   },
 } as const;
 const cid = (p: Prov) => Deno.env.get(p.toUpperCase() + '_CLIENT_ID') ?? '';
@@ -153,12 +160,37 @@ async function syncLink(link: any, force = false) {
   return { added };
 }
 
+// The workout as text: one line per exercise with each finished set, then a short footer.
+// deno-lint-ignore no-explicit-any
+function describe(s: any): string {
+  const u = s.unit === 'kg' ? 'kg' : 'lb';
+  const fmtT = (t: number) => t >= 60 ? `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : `${t}s`;
+  const lines: string[] = [];
+  let sets = 0;
+  // deno-lint-ignore no-explicit-any
+  for (const e of (s.exercises ?? []).slice(0, 40)) {
+    // deno-lint-ignore no-explicit-any
+    const done = (e.sets ?? []).filter((x: any) => x && x.done);
+    if (!done.length) continue;
+    sets += done.length;
+    // deno-lint-ignore no-explicit-any
+    const parts = done.slice(0, 15).map((x: any) => {
+      if (e.type === 'time') { const t = Number(x.at || x.t) || 0; return (Number(x.aw || x.w) ? `${x.aw || x.w}${u} ` : '') + fmtT(t); }
+      const w = x.aw || x.w, r = x.ar || x.r;
+      return w && Number(w) ? `${w}×${r}` : `${r || '?'} reps`;
+    });
+    const hasW = e.type !== 'time' && done.some((x: any) => Number(x.aw || x.w));
+    lines.push(`${String(e.name || 'Exercise').slice(0, 60)}: ${parts.join(', ')}${hasW ? ' ' + u : ''}`);
+  }
+  return [`${sets} sets`, ...lines, '', 'Logged with Trainvo · trainvo.app'].join('\n').slice(0, 1900);
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get('Origin');
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors(origin) });
   const u = new URL(req.url), path = u.pathname.replace(/.*\/wearables/, '') || '/';
   try {
-    if (path === '/providers') return json({ whoop: ready('whoop'), oura: ready('oura') }, origin);
+    if (path === '/providers') return json({ whoop: ready('whoop'), oura: ready('oura'), strava: ready('strava') }, origin);
 
     // POST /start {provider, ct} or {provider, cid} + trainer login -> {url} to open for the approval page.
     if (req.method === 'POST' && path === '/start') {
@@ -172,7 +204,7 @@ Deno.serve(async (req) => {
       const backTo = (ALLOWED.some(a => ret.startsWith(a)) || ret.startsWith('http://localhost') ? ret : APP).split('#')[0];
       const state = crypto.randomUUID().replace(/-/g, '');
       await db.from('wear_states').insert({ state, client_id: c.id, provider: p, back: backTo });
-      const q = new URLSearchParams({ response_type: 'code', client_id: cid(p), redirect_uri: `${SELF}/callback`, scope: P[p].scope, state });
+      const q = new URLSearchParams({ response_type: 'code', client_id: cid(p), redirect_uri: `${SELF}/callback`, scope: P[p].scope, state, ...(p === 'strava' ? { approval_prompt: 'auto' } : {}) });
       return json({ url: `${P[p].auth}?${q}` }, origin);
     }
 
@@ -191,8 +223,31 @@ Deno.serve(async (req) => {
       const { data: old } = await db.from('wear_links').select('seen').eq('client_id', c!.id).eq('provider', p).maybeSingle();
       link.seen = old?.seen ?? [];   // keep the list of already-imported workouts across reconnects
       await db.from('wear_links').upsert(link);
-      try { await syncLink(link, true); } catch (e) { console.error('first sync', e); }
+      if (p !== 'strava') { try { await syncLink(link, true); } catch (e) { console.error('first sync', e); } }
       return back(`wear=ok&provider=${p}`, to);
+    }
+
+    // Post one finished Trainvo workout to the person's Strava, once.
+    if (req.method === 'POST' && path === '/push') {
+      const b = await req.json().catch(() => ({}));
+      const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+      const c = await whoClient(b.ct, b.ct ? null : jwt, b.cid);
+      if (!c) return json({ error: 'denied' }, origin, 403);
+      const { data: lk } = await db.from('wear_links').select('*').eq('client_id', c.id).eq('provider', 'strava').maybeSingle();
+      if (!lk) return json({ skipped: 'not_connected' }, origin);
+      const s = b.s ?? {};
+      const sid = String(s.id || '').slice(0, 80);
+      if (!sid || (lk.seen ?? []).includes(sid)) return json({ skipped: 'already' }, origin);
+      const secs = Math.round((Number(s.end) - Number(s.start)) / 1000);
+      if (!(secs >= 60 && secs < 12 * 3600)) return json({ skipped: 'length' }, origin);
+      const desc = describe(s);
+      const tok = await freshToken(lk);
+      const r = await fetch('https://www.strava.com/api/v3/activities', { method: 'POST', headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ name: String(s.name || 'Workout').slice(0, 90), sport_type: 'WeightTraining', type: 'WeightTraining', start_date_local: String(s.local || new Date(Number(s.start)).toISOString()).slice(0, 19) + 'Z', elapsed_time: String(secs), description: desc, trainer: '1' }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { console.error('strava', r.status, JSON.stringify(d).slice(0, 200)); return json({ error: 'strava', status: r.status }, origin, 502); }
+      await db.from('wear_links').update({ seen: [...(lk.seen ?? []), sid].slice(-400) }).eq('client_id', c.id).eq('provider', 'strava');
+      return json({ ok: true, id: d.id }, origin);
     }
 
     if (req.method === 'POST' && (path === '/sync' || path === '/disconnect')) {
@@ -207,6 +262,7 @@ Deno.serve(async (req) => {
           try {
             const tok = await freshToken(lk);
             if (p === 'whoop') await fetch('https://api.prod.whoop.com/developer/v2/user/access', { method: 'DELETE', headers: { Authorization: `Bearer ${tok}` } });
+            else if (p === 'strava') await fetch('https://www.strava.com/oauth/deauthorize', { method: 'POST', headers: { Authorization: `Bearer ${tok}` } });
             else await fetch(`https://api.ouraring.com/oauth/revoke?access_token=${encodeURIComponent(tok)}`);
           } catch (e) { console.error('revoke', e); }
         }
@@ -215,7 +271,7 @@ Deno.serve(async (req) => {
       }
       const { data: links } = await db.from('wear_links').select('*').eq('client_id', c.id);
       const out: Record<string, unknown> = {};
-      for (const l of links ?? []) { try { out[l.provider] = await syncLink(l, !!b.force); } catch (e) { console.error(e); out[l.provider] = { error: String(e).slice(0, 120) }; } }
+      for (const l of (links ?? []).filter(l => l.provider !== 'strava')) { try { out[l.provider] = await syncLink(l, !!b.force); } catch (e) { console.error(e); out[l.provider] = { error: String(e).slice(0, 120) }; } }
       return json({ ok: true, result: out }, origin);
     }
     return json({ error: 'not_found' }, origin, 404);
