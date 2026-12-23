@@ -19,6 +19,9 @@ const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SE
 const KEY = Deno.env.get('STRIPE_SECRET_KEY') ?? '';
 const PRICE = Deno.env.get('STRIPE_PRICE_ID') ?? '';
 const APP = 'https://trainvo.app/';
+// Pricing: free up to FREE_CLIENTS clients, Trainvo Pro (STRIPE_PRICE_ID, $19/month) unlimited, 30-day trial.
+// No platform fee on client payments: checkout sessions never set application_fee_amount.
+const TRIAL_DAYS = 30, FREE_CLIENTS = 5;
 const ALLOWED = ['https://trainvo.app', 'https://www.trainvo.app', 'https://angswheeler-alt.github.io', 'capacitor://localhost'];
 
 function cors(origin: string | null) {
@@ -150,7 +153,7 @@ Deno.serve(async (req) => {
       if (t.stripe_account) { try { const a = await stripe(`accounts/${t.stripe_account}`, undefined, undefined, 'GET'); charges = !!a.charges_enabled; } catch { /* keep false */ } }
       let price = null;
       if (PRICE) { try { const p = await stripe(`prices/${PRICE}`, undefined, undefined, 'GET'); price = { amount: p.unit_amount, interval: p.recurring?.interval }; } catch { /* none */ } }
-      return json({ configured: true, test: KEY.startsWith('sk_test_'), connected: !!t.stripe_account, charges, plan: t.plan, plan_until: t.plan_until, sub_price: price }, origin);
+      return json({ configured: true, test: KEY.startsWith('sk_test_'), connected: !!t.stripe_account, charges, plan: t.plan, plan_until: t.plan_until, sub_price: price, trial_days: TRIAL_DAYS, free_clients: FREE_CLIENTS, trial_ok: !t.stripe_customer || !(await stripe(`subscriptions?customer=${t.stripe_customer}&status=all&limit=1`, undefined, undefined, 'GET').catch(() => ({ data: [] }))).data?.length }, origin);
     }
     if (path === '/connect') {
       let acct = t.stripe_account;
@@ -171,7 +174,11 @@ Deno.serve(async (req) => {
       if (!PRICE) return json({ error: 'no_price' }, origin, 400);
       let cus = t.stripe_customer;
       if (!cus) { const c = await stripe('customers', { email: t.email, name: t.name || undefined, metadata: { trainer_id: t.id } }); cus = c.id; await db.from('trainers').update({ stripe_customer: cus }).eq('id', t.id); }
+      // One 30-day free trial per trainer: only if this customer never had a subscription.
+      const prior = await stripe(`subscriptions?customer=${cus}&status=all&limit=1`, undefined, undefined, 'GET');
+      const trial = !(prior?.data?.length);
       const s = await stripe('checkout/sessions', { mode: 'subscription', customer: cus, client_reference_id: t.id, line_items: { 0: { price: PRICE, quantity: 1 } },
+        subscription_data: trial ? { trial_period_days: TRIAL_DAYS, metadata: { trainer_id: t.id } } : { metadata: { trainer_id: t.id } },
         metadata: { kind: 'subscription' }, success_url: `${back}#sub=ok`, cancel_url: `${back}#sub=cancel` });
       return json({ url: s.url }, origin);
     }

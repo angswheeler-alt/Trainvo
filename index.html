@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Trainvo</title>
-<meta name="trainvo-version" content="2026-12-22.20">
+<meta name="trainvo-version" content="2026-12-22.21">
 <script>try{var _th=localStorage.getItem('trainvo.theme');document.documentElement.dataset.theme=(_th==='light'||_th==='dark'||_th==='system')?_th:'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2343e8">
@@ -3328,7 +3328,7 @@ const A={
   dayVis:b=>{const c=cl(cur()),f=findDay(c,b.dataset.p,b.dataset.d);if(!f)return;f.d.trainerOnly=!f.d.trainerOnly;
     if(f.d.trainerOnly)Object.values(c.plan||{}).forEach(a=>a.forEach(it=>{if(it.did===f.d.id&&it.mode==='solo')it.mode='trainer'}));
     saveClient(c);render();toast(f.d.trainerOnly?`${f.d.name} is now trainer only`:`${c.name.split(' ')[0]} can see ${f.d.name}`)},
-  newClient:()=>{S.form={name:'',goal:'',notes:''};clientSheet()},
+  newClient:()=>{if(atClientLimit()){sheet(`<h3>Client limit reached</h3><p class="note">The free plan covers ${FREE_CLIENTS} clients. Trainvo Pro is unlimited, and your first 30 days are free.</p><div class="pick"><button type="button" data-a="payOpen">See Trainvo Pro</button></div>`);return}S.form={name:'',goal:'',notes:''};clientSheet()},
   editClient:()=>{const c=cur();S.form={id:c.id,name:c.name,goal:c.goal||'',notes:c.notes||'',units:c.units==='kg'?'kg':'lb',nutriOn:!nutriOff(c)};clientSheet()},
   cfSet:b=>{const k=b.dataset.k;S.form[k]=k==='nutriOn'?!!b.dataset.v:b.dataset.v;clientSheet()},
   saveForm:()=>{const f=S.form;if(!f.name.trim()){toast('Add a name first');return}
@@ -3973,15 +3973,19 @@ Object.assign(A,{wearOpenT:()=>wearSheetT(),
   wearOffT:async b=>{const p=b.dataset.k,me=selfClient();if(!me||!await ask(`Disconnect ${WEAR[p]}? ${p==='strava'?'Trainvo stops posting your workouts there.':'New workouts stop coming in. Ones already added stay in your history.'}`,'Disconnect','d'))return;try{await sb.functions.invoke('wearables/disconnect',{body:{provider:p,cid:me.id}});if(S.wearT)delete S.wearT[me.id];closeSheet();render();toast(WEAR[p]+' disconnected')}catch(e){toast("Couldn't disconnect. Try again")}}});
 // ===== Payments (beta, hidden until launch) =====
 // Unlock on a device: tap the version number in What's new 5 times. Uses Stripe through the payments edge function.
+// Pricing (not live yet): free up to FREE_CLIENTS clients, Pro unlimited. PRICING_LIVE stays false until launch,
+// so nobody is limited today. Admins are never limited.
+const FREE_CLIENTS=5,PRICING_LIVE=false;let payPlan=null;
+function atClientLimit(){if(!PRICING_LIVE||S.demo||S.admin||payPlan==='pro')return false;return Object.values(S.clients||{}).filter(c=>!c.self&&!c.archived).length>=FREE_CLIENTS}
 const beta=()=>!!ls.get('trainvo.beta');let verTaps=0,verTapT=0;
 async function payCall(path,body){const r=await sb.functions.invoke('payments/'+path,body===undefined?{method:'GET'}:{body});if(r.error){let d={};try{d=await r.error.context.json()}catch(e){}throw Object.assign(new Error('pay'),{d})}return r.data||{}}
 function money(c){return'$'+(c/100).toFixed(c%100?2:0)}
-async function paySheet(){sheet('<h3>Payments</h3><p class="note">Loading…</p>');let s;try{s=await payCall('status')}catch(e){sheet(`<h3>Payments</h3><p class="note">Couldn't load. Check your connection.</p>`);return}
+async function paySheet(){sheet('<h3>Payments</h3><p class="note">Loading…</p>');let s;try{s=await payCall('status');payPlan=s.plan||null}catch(e){sheet(`<h3>Payments</h3><p class="note">Couldn't load. Check your connection.</p>`);return}
   if(!s.configured){sheet(`<h3>Payments <span class="tag">Beta</span></h3><p class="note">Stripe isn't set up for Trainvo yet. Once the Stripe keys are added, you can link a payout account here, send clients payment requests, and manage your Trainvo plan.</p>`);return}
   sheet(`<h3>Payments <span class="tag">Beta${s.test?' · test mode':''}</span></h3>
   <p class="mgrp">Get paid by clients</p><div class="pick">${!s.connected?`<button type="button" data-a="payConnect">Set up payouts<small>Link a Stripe account so client payments go straight to your bank</small></button>`:!s.charges?`<button type="button" data-a="payConnect">Finish payout setup<small>Stripe still needs a few details</small></button>`:`<button type="button" data-a="payDash">Payouts and refunds<small>Ready · opens your Stripe dashboard</small></button>`}</div>
   <p class="note">Send a client a payment request from the session package on their Program tab. When they pay, the sessions are added for you.</p>
-  <p class="mgrp">Your Trainvo plan</p><div class="pick">${s.plan==='pro'?`<button type="button" data-a="payPortal">Trainvo Pro<small>Active${s.plan_until?' · renews '+esc(fShort(new Date(s.plan_until).getTime())):''} · manage or cancel</small></button>`:`<button type="button" data-a="paySub">Start Trainvo Pro<small>${s.sub_price?money(s.sub_price.amount)+' a '+esc(s.sub_price.interval||'month'):'Price not set yet'}</small></button>`}</div>`)}
+  <p class="mgrp">Your Trainvo plan</p>${s.plan==='pro'?'':`<p class="note">Free for up to ${s.free_clients||FREE_CLIENTS} clients. Pro is unlimited clients. Trainvo never takes a cut of what clients pay you.</p>`}<div class="pick">${s.plan==='pro'?`<button type="button" data-a="payPortal">Trainvo Pro<small>Active${s.plan_until?' · renews '+esc(fShort(new Date(s.plan_until).getTime())):''} · manage or cancel</small></button>`:`<button type="button" data-a="paySub">${s.trial_ok?`Try Trainvo Pro free for ${s.trial_days||30} days`:'Start Trainvo Pro'}<small>${s.sub_price?(s.trial_ok?'Then ':'')+money(s.sub_price.amount)+' a '+esc(s.sub_price.interval||'month')+' · cancel anytime':'Price not set yet'}</small></button>`}</div>`)}
 async function payGo(path,body){try{const d=await payCall(path,body);if(d.url){if(NATIVE)toast('Opening Stripe. Come back to Trainvo when you are done');location.href=d.url}}catch(e){const m={trainer_not_ready:"Your trainer hasn't finished setting up payments yet",gone:'This request was already paid or removed',no_price:'The Trainvo Pro price is not set yet',amount:'That amount looks off. Ask your trainer to resend it'}[(e.d||{}).error];toast(m||"Couldn't open Stripe. Try again")}}
 function payReqsTrainer(c){if(!beta())return'';const R=(c.payReqs||[]).filter(r=>!r.paid);const first=esc((c.name||'').split(' ')[0]);
   return`<div class="row" style="margin:-6px 0 12px;gap:10px;flex-wrap:wrap"><button class="link" data-a="prNew">Request payment from ${first}</button>${R.map(r=>`<span class="chip">${r.n?plur(r.n,'session')+' · ':''}$${esc(String(r.amount))} waiting <button class="x" data-a="prDel" data-id="${esc(r.id)}" aria-label="Cancel request">✕</button></span>`).join('')}</div>`}
