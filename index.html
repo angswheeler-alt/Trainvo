@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Trainvo</title>
-<meta name="trainvo-version" content="2026-12-23.5">
+<meta name="trainvo-version" content="2026-12-23.6">
 <script>try{var _th=localStorage.getItem('trainvo.theme');document.documentElement.dataset.theme=(_th==='light'||_th==='dark'||_th==='system')?_th:'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2343e8">
@@ -452,7 +452,7 @@ function runOp(o){switch(o.t){
   case'cs':return sb.rpc('client_save_session',{p_token:o.tok,p_s:o.data});
   case'cds':return sb.rpc('client_delete_session',{p_token:o.tok,p_id:o.id});
   case'acc':return sb.from('clients').update({client_access:o.on}).eq('id',o.id);
-  case'rpin':return sb.from('clients').update({pin_hash:null,pin_fail:0,pin_lock:null,client_token:o.tok}).eq('id',o.id);
+  case'rpin':return sb.from('clients').update({pin_hash:null,pin_fail:0,pin_lock:null,client_token:o.tok,...(o.sc?{setup_code:o.sc}:{})}).eq('id',o.id);
   case'n':return sb.from('nutrition').upsert({id:o.cid+'_'+o.data.day,client_id:o.cid,day:o.data.day,data:o.data});
   case'tp':return sb.from('templates').upsert({id:o.id,data:o.data});
   case'dtp':return sb.from('templates').delete().eq('id',o.id);
@@ -511,7 +511,7 @@ async function loadTrainer(){const since=dkey(Date.now()-90*864e5);const [a,b,t,
   if(a.error||b.error||t.error||m.error)throw a.error||b.error||t.error||m.error;
   const T={};t.data.forEach(r=>{T[r.id]={...r.data,id:r.id}});S.templates=T;
   const M={};m.data.forEach(r=>{M[r.id]={...r.data,id:r.id,cid:r.client_id,by:r.by}});S.measures=M;
-  const C={},A={},K={};a.data.forEach(r=>{C[r.id]={...r.data,id:r.id};A[r.id]=r.client_access;K[r.id]=r.client_token});S.ctok=K;
+  const C={},A={},K={};const SC={};a.data.forEach(r=>{C[r.id]={...r.data,id:r.id};A[r.id]=r.client_access;K[r.id]=r.client_token;SC[r.id]=r.setup_code||''});S.ctok=K;S.scode={...(S.scode||{}),...Object.fromEntries(Object.entries(SC).filter(([k,v])=>v))};
   const X={};b.data.forEach(r=>{X[r.id]={...r.data,id:r.id,by:r.by==='client'?'client':r.data.by}});
   S.clients=C;S.access=A;S.sessions=X;applyOB();
   if(S.live){if(S.sessions[S.live.id]||S.live.status==='active')S.sessions[S.live.id]=S.live}
@@ -1121,6 +1121,7 @@ function authV(){const a=S.auth||(S.auth={tab:'client',signup:false,email:'',pw:
     <label for="af">First name</label><input id="af" data-f="au" data-k="first" value="${esc(a.first)}" autocomplete="given-name" required>
     <label for="al">Last name</label><input id="al" data-f="au" data-k="last" value="${esc(a.last)}" autocomplete="family-name" required>
     ${a.amb?`<label for="at">Your trainer's first name</label><input id="at" data-f="au" data-k="trainer" value="${esc(a.trainer)}" required><p class="note">More than one client has that name, so we need your trainer too.</p>`:''}
+    ${a.needCode?`<label for="acode">Setup code from your trainer</label><input id="acode" data-f="au" data-k="scode" value="${esc(a.scode||'')}" autocomplete="one-time-code" autocapitalize="characters" maxlength="8" placeholder="e.g. K7Q2XM" required><p class="note">It's in the invite your trainer sent. You only need it the first time, then you'll pick a PIN.</p>`:''}
     ${a.needPin?`<label for="apin">Your 4-digit PIN</label><input id="apin" class="pin" type="password" inputmode="numeric" pattern="\\d{4}" maxlength="4" autocomplete="off" data-f="au" data-k="pin" value="" required><p class="note">Forgot it? Ask your trainer to reset your PIN.</p>`:''}
     <button class="btn pri big" style="margin-top:18px">Open my workouts</button></form>
     <div style="text-align:center;margin-top:14px">${a.joinCode?`<form data-s="joinCodeGo"><label for="ajc">Code from your trainer</label><input id="ajc" data-f="au" data-k="jcode" value="${esc(a.jcode||'')}" autocomplete="off" autocapitalize="characters" placeholder="e.g. ABC123" required><button class="btn pri big" style="margin-top:12px">Join with this code</button></form>`:'<button type="button" class="link" data-a="joinCodeOpen">Join with a code from your trainer</button>'}</div>`
@@ -3689,9 +3690,13 @@ const A={
     if(a.signup){const rr=await sb.rpc('redeem_invite',{p_code:a.code||'',p_name:niceName(a.name)});if(rr.error||rr.data.error)S.err=rr.data&&rr.data.error==='bad_code'?"Your account is made, but that invite code didn't work. Enter it again below.":''}
     a.pw='';trainerStart(r.data.session.user)},
   clientLogin:async()=>{const a=S.auth;S.err='';
-    const r=await sb.rpc('client_login',{p_first:a.first,p_last:a.last,p_trainer:a.amb&&a.trainer.trim()?a.trainer.trim():null,p_pin:a.needPin?(a.pin||''):null});
+    const base={p_first:a.first,p_last:a.last,p_trainer:a.amb&&a.trainer.trim()?a.trainer.trim():null,p_pin:a.needPin?(a.pin||''):null};
+    let r=await sb.rpc('client_login',{...base,p_code:a.needCode?(a.scode||'').trim():null});
+    if(r.error&&/function|schema cache|p_code/i.test(r.error.message||''))r=await sb.rpc('client_login',base);   // server without setup codes yet
     if(r.error){S.err="Couldn't connect. Try again.";render();return}
     const d=r.data;if(d.error==='ambiguous'){a.amb=true;S.err='';render();return}
+    if(d.need_code){a.needCode=true;S.err='';render();setTimeout(()=>{const i=document.getElementById('acode');i&&i.focus()},50);return}
+    if(d.error==='bad_code'){S.err=`That setup code doesn't match. ${d.left} ${d.left===1?'try':'tries'} left before it locks for 15 minutes. Check the invite from your trainer.`;render();return}
     if(d.need_pin){a.needPin=true;S.err='';render();setTimeout(()=>{const i=document.getElementById('apin');i&&i.focus()},50);return}
     if(d.error==='bad_pin'){a.pin='';S.err=`Wrong PIN. ${d.left} ${d.left===1?'try':'tries'} left before it locks for 15 minutes.`;render();return}
     if(d.error==='locked'){a.pin='';S.err=`Too many wrong PINs. Try again in ${d.minutes||15} minutes, or ask your trainer to reset your PIN.`;render();return}
@@ -3854,9 +3859,13 @@ const A={
   cOut:async()=>{if(unsaved()&&!await ask(`${unsaved()} changes haven't saved yet. Sign out anyway and lose them?`,'Sign out','d'))return;ls.del(obKey);ls.del(snapKey());ls.del(TKEY);ls.del('trainvo.preview');location.reload()},
   copyMsg:()=>copyText(S.msg,'msgbox','Copied. Paste it in a text'),
   cMsgSend:()=>{const s=S.sessions[S.sumId];const v=(S.cmsg||'').trim();closeSheet();if(!s||!v){return}s.msg=v;s.msgAt=Date.now();saveSession(s,true);render();toast('Sent to your trainer')},
-  tSend:()=>{const c=cur();const parts=(c.name||'').trim().split(/\s+/);const first=parts[0]||'';const on=S.access?S.access[c.id]!==false:true;
-    S.msg=`Hi ${first}! You can follow your program and log your own workouts here: ${SITE}\nTap "I'm a client" and sign in with your name: ${c.name}. The first time, you'll pick a 4-digit PIN.`;
+  tSend:async()=>{const c=cur();if(!c)return;
+    if(!S.demo&&!(S.scode||{})[c.id]&&sb){try{flushPending();const r=await sb.from('clients').select('setup_code').eq('id',c.id).maybeSingle();if(r.data&&r.data.setup_code){S.scode=S.scode||{};S.scode[c.id]=r.data.setup_code}}catch(e){}}
+    const parts=(c.name||'').trim().split(/\s+/);const first=parts[0]||'';const on=S.access?S.access[c.id]!==false:true;
+    const code=S.demo?'K7Q2XM':((S.scode||{})[c.id]||'');
+    S.msg=`Hi ${first}! You can follow your program and log your own workouts here: ${SITE}\nTap "I'm a client" and sign in with your name: ${c.name}.${code?` The first time, enter this setup code: ${code}, then pick a 4-digit PIN.`:` The first time, you'll pick a 4-digit PIN.`}`;
     sheet(`<h3>Client access${S.demo?' <span class="tag">Demo preview</span>':''}</h3>${S.demo?'<p class="note">This is exactly what you would text a client. Copying works; access and PIN controls need your own account.</p>':''}${parts.length<2?`<p class="note" style="color:var(--hot)">Add ${esc(first)}'s last name first (tap Edit). Clients sign in with first and last name.</p>`:''}
+    ${code?`<p class="note">Setup code: <b style="font-size:20px;letter-spacing:.12em;color:var(--ink)">${esc(code)}</b><br>Only for ${esc(first)}'s first sign-in. Send it to ${esc(first)} only. Resetting the PIN makes a new code.</p>`:''}
     <p class="note">${esc(first)} opens Trainvo, taps <b>I'm a client</b> and types <b>${esc(c.name)}</b>. No account needed. They see their program and your last weights, and can log workouts on their own. Their goal and your notes stay private.</p>
     <textarea id="msgbox" readonly style="min-height:110px">${esc(S.msg)}</textarea>
     <button class="btn" style="width:100%;margin-top:12px" data-a="preview">See what ${esc(first)} sees</button>
@@ -3888,7 +3897,8 @@ const A={
     const r=await sb.rpc('client_delete_my_data',{p_token:ctoken()});if(r.error||r.data.error){toast("Couldn't delete. Check your connection");return}ls.del(obKey);ls.del(snapKey());ls.del(TKEY);location.reload()},
   tResetPin:async()=>{const c=cur();if(!await ask(`Reset ${c.name.split(' ')[0]}'s PIN? They'll be signed out and create a new PIN when they sign in with their name.`,'Reset PIN'))return;
     const tok=(crypto.randomUUID&&crypto.randomUUID())||'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g,()=>Math.floor(Math.random()*16).toString(16));S.ctok=S.ctok||{};S.ctok[c.id]=tok;
-    enqueue('p'+c.id,{t:'rpin',id:c.id,tok});closeSheet();toast('PIN reset')},
+    const AL='ABCDEFGHJKMNPQRSTUVWXYZ23456789',rb=crypto.getRandomValues(new Uint8Array(6));const sc=Array.from(rb,x=>AL[x%AL.length]).join('');S.scode=S.scode||{};S.scode[c.id]=sc;
+    enqueue('p'+c.id,{t:'rpin',id:c.id,tok,sc});closeSheet();toast(`PIN reset. New setup code: ${sc}`)},
   tAccess:()=>{const c=cur();S.access=S.access||{};const on=S.access[c.id]===false;S.access[c.id]=on;enqueue('a'+c.id,{t:'acc',id:c.id,on});closeSheet();toast(on?'Access on':`${c.name} can't sign in now`)},
   acct:()=>{S.menuCur=null;sheet(`<h3>${S.me?esc(S.me):'Your account'}</h3>
   <div class="pick"><button type="button" data-a="qrOpen">My QR code<small>${S.tset&&S.tset.code?"On · clients scan it to join you":"Let clients add themselves by scanning"}</small></button><button type="button" data-a="prefsT">Settings<small>Theme, your name, calendar and reports${NATIVE?', reminders, Apple Health':''}${wearAny()&&!S.demo?', connected apps':''}</small></button>${S.demo?'':`<button type="button" data-a="acctT">Account and data<small>Password, downloads${S.admin?', invites':''}, delete account</small></button>`}${beta()&&!S.demo?'<button type="button" data-a="payOpen">Payments <span class="tag">Beta</span><small>Payouts from clients and your Trainvo plan</small></button>':''}<button type="button" data-a="helpOpen" data-k="trainer">Help<small>How to use Trainvo, support, privacy</small></button></div>
