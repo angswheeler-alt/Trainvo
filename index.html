@@ -3,8 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Trainvo</title>
-<meta name="trainvo-version" content="2026-12-23.6">
+<title>Trainvo | App for personal trainers and their clients</title>
+<meta name="description" content="Program workouts, log sessions with clients, track nutrition and progress, and keep session packages straight. Clients get their own app for free.">
+<meta property="og:title" content="Trainvo | App for personal trainers"><meta property="og:description" content="Program workouts, log sessions, track nutrition and progress. Clients use it free."><meta property="og:url" content="https://trainvo.app/"><meta property="og:image" content="https://trainvo.app/img/og.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta name="trainvo-version" content="2026-12-24.1">
 <script>try{var _th=localStorage.getItem('trainvo.theme');document.documentElement.dataset.theme=(_th==='light'||_th==='dark'||_th==='system')?_th:'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2343e8">
@@ -189,6 +191,39 @@ main{padding:16px 0 120px}
 .vis{border:0;border-radius:999px;padding:6px 12px;min-height:36px;font-size:13px;font-weight:600;margin-top:8px}
 .vis.on{background:var(--soft);color:var(--acc)}.vis.off{background:var(--fld);color:var(--mute);border:1px solid var(--line)}
 .day.tonly{border-style:dashed}
+.lp{max-width:1120px;margin:0 auto;padding:0 20px 40px}
+.lpnav{display:flex;align-items:center;gap:16px;padding:16px 0}
+.lplogo{display:flex;align-items:center;gap:8px;font-family:"Barlow Condensed",Inter,system-ui,sans-serif;font-weight:700;font-size:28px;color:var(--ink);text-decoration:none}
+.lplogo svg{width:30px;height:30px}
+.lplinks{display:flex;gap:18px;margin-inline-start:auto}.lplinks a{color:var(--mute);text-decoration:none;font-weight:600;font-size:15px}.lplinks a:hover{color:var(--ink)}
+.lphero{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:start;padding:36px 0 28px}
+.lpkick{color:var(--acc);font-weight:700;text-transform:uppercase;letter-spacing:.08em;font-size:13px;margin:0 0 10px}
+.lphero h1{font-size:clamp(40px,6vw,64px);line-height:1.02;margin:0 0 16px}
+.lplead{font-size:18px;line-height:1.55;color:var(--mute);margin:0 0 24px;max-width:540px}
+.lpcta{display:flex;gap:10px;flex-wrap:wrap}.lpcta .btn{text-decoration:none;width:auto;flex:0 0 auto;padding-inline:28px;display:inline-flex;align-items:center;justify-content:center}
+.lpnav .btn{text-decoration:none}
+@media(max-width:560px){.lpcta .btn{flex:1 1 100%}}
+.lpsmall{font-size:13px;color:var(--mute);margin:12px 0 0}
+.lpcard{margin:0}
+.lpshots{display:flex;gap:20px;justify-content:center;padding:28px 0 12px;overflow-x:auto;scroll-snap-type:x mandatory}
+.lpshots figure{margin:0;flex:0 0 auto;width:min(300px,72vw);scroll-snap-align:center;text-align:center}
+.lpshots img{width:100%;height:auto;border-radius:26px;border:1px solid var(--line);box-shadow:0 18px 50px rgba(0,0,0,.35);display:block}
+.lpshots figcaption{font-size:14px;color:var(--mute);margin-top:10px;font-weight:600}
+.lpsec{padding:44px 0 8px}.lpsec h2,.lpend h2{font-size:clamp(28px,4vw,40px);margin:0 0 20px;text-align:center}
+.lpgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.lpf{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px}.lpf h3{margin:0 0 6px;font-size:18px}.lpf p{margin:0;color:var(--mute);line-height:1.55;font-size:15px}
+.lpplans{display:grid;grid-template-columns:repeat(2,minmax(0,280px));gap:14px;justify-content:center}
+.lpplan{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 24px}.lpplan.pro{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.lpplan h3{margin:0;font-size:18px}.lpprice{font-family:"Barlow Condensed",Inter,system-ui,sans-serif;font-size:52px;font-weight:700;margin:6px 0 8px;line-height:1}.lpprice small{font-size:18px;color:var(--mute);font-family:Inter,system-ui,sans-serif;font-weight:600}
+.lpplan ul{margin:0;padding-inline-start:18px;color:var(--mute);line-height:1.8}
+.lpnote{text-align:center;color:var(--mute);margin:16px auto 0;max-width:520px;font-size:15px}
+.lpq{max-width:720px;margin:0 auto 10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:0 18px}
+.lpq summary{cursor:pointer;font-weight:600;padding:16px 0;list-style:none}.lpq summary::-webkit-details-marker{display:none}.lpq summary::after{content:'+';float:right;color:var(--mute);font-size:20px;line-height:1}.lpq[open] summary::after{content:'–'}
+.lpq p{margin:0 0 16px;color:var(--mute);line-height:1.6}.lpq a{color:var(--acc)}
+.lpend{padding:52px 0 20px;text-align:center}
+.lpfoot{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;align-items:center;padding:28px 0 0;border-top:1px solid var(--line);margin-top:30px;font-size:14px;color:var(--mute)}.lpfoot a,.lpfoot .link{color:var(--mute);font-size:14px}
+@media(max-width:860px){.lphero{grid-template-columns:1fr;gap:24px;padding-top:12px}.lpgrid{grid-template-columns:1fr 1fr}.lplinks{display:none}.lpnav .btn{margin-inline-start:auto}.lplead{font-size:16px}}
+@media(max-width:560px){.lpgrid,.lpplans{grid-template-columns:1fr}.lpshots{justify-content:flex-start}.lp{padding:0 16px 32px}}
 .ov{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0 4px}
 .ovt{display:flex;flex-direction:column;gap:3px;text-align:start;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font:inherit;color:var(--ink);cursor:pointer;min-width:0}
 .ovt b{font-family:"Barlow Condensed",Inter,system-ui,sans-serif;font-size:26px;line-height:1;color:var(--acc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -901,7 +936,8 @@ function overview(){const n=sorted().length;if(n<1)return'';const D=ovData();
   const act=tile('ovQuiet',`${D.trained.length}<small> / ${D.n}</small>`,'Trained',D.quiet.length?`${D.quiet.length} not yet this week`:'everyone this week');
   const out=D.low.filter(x=>x.p.left<=0).length;
   const pk=tile('ovPkg',D.low.length,'Low packs',D.low.length?(out?`${out} out of sessions`:'2 or fewer left'):'all good',out>0);
-  const mon=tile('ovMoney',D.money?usd(D.money):D.sold,D.money?'Money in':'Sold',D.money?`${D.month} · ${plur(D.sold,'session')} sold`:`in ${D.month}`);
+  const usdK=n=>n>=1000?'$'+(Math.round(n/100)/10).toLocaleString()+'k':usd(n);
+  const mon=tile('ovMoney',D.money?usdK(D.money):D.sold,D.money?'Money in':'Sold',D.money?`${D.month} · ${plur(D.sold,'session')} sold`:`in ${D.month}`);
   const nx=D.next?`<p class="ovnext">Next: <b>${esc(D.next.c.name)}</b>${D.next.it.at?' at '+esc(fClock(D.next.it.at)):' today'}${D.next.f?' · '+esc(D.next.f.d.name):''}</p>`:'';
   return`<section aria-label="This week at a glance"><div class="ov">${sess}${act}${pk}${mon}</div>${nx}</section>`}
 // Who needs a nudge: inactive, low on sessions, unread messages, overdue check-in.
@@ -1131,7 +1167,43 @@ function authV(){const a=S.auth||(S.auth={tab:'client',signup:false,email:'',pw:
     <label for="ap">Password</label><input id="ap" type="password" data-f="au" data-k="pw" value="${esc(a.pw)}" autocomplete="${a.signup?'new-password':'current-password'}" minlength="6" required>
     <button class="btn pri big" style="margin-top:18px">${a.signup?'Create trainer account':'Sign in'}</button>
     <div class="row" style="justify-content:center;margin-top:8px"><button type="button" class="link" data-a="authMode">${a.signup?'Have an account? Sign in':'New trainer? Create an account'}</button>${a.signup?'':'<button type="button" class="link" data-a="forgot">Forgot password?</button>'}</div></form><div class="demotry"><p><b>Just looking?</b> Try Trainvo with sample clients. No account needed.</p><button type="button" class="btn" data-a="demoGo">Try the demo</button></div>`;
+  if(showLanding())return landingV(`${S.err?`<p class="note" style="color:var(--hot)">${esc(S.err)}</p>`:''}<div class="card lpcard" id="signin">${tabs}${body}</div>`);
   return`<main class="wrap" style="padding-top:40px;max-width:520px"><h1 style="font-size:48px">${BMARK}Trainvo</h1><p class="mute" style="margin:6px 0 20px">Training log for trainers and their clients.</p>${S.err?`<p class="note" style="color:var(--hot)">${esc(S.err)}</p>`:''}<div class="card">${tabs}${body}</div><div class="row" style="justify-content:center;margin-top:12px"><button class="link" data-a="guide" data-k="${a.tab==='trainer'?'trainer':'client'}">How Trainvo works</button><a class="link" href="${WEB}support.html" target="_blank" rel="noopener">Support</a><button class="link" data-a="privacy">Privacy</button><a class="link" href="${WEB}terms.html" target="_blank" rel="noopener">Terms</a></div></main>`}
+
+// ---------- homepage: what a visitor to trainvo.app sees (web only; never in the iPhone app or the installed app) ----------
+function showLanding(){if(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())return false;
+  try{if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)return false}catch(e){}
+  return !/[?&](join|reset)=/.test(location.search)&&!/type=recovery|access_token/.test(location.hash)}
+const INVITE_MAIL='mailto:trainvo.team@gmail.com?subject='+encodeURIComponent('Trainvo invite')+'&body='+encodeURIComponent("Hi! I'm a trainer and I'd like to try Trainvo.\n\nName:\nWhere I train:\nAbout how many clients:\n");
+function landingV(card){
+  const F=[['Programs in minutes','Paste a workout from your notes, a spreadsheet or ChatGPT and it comes in ready to use. Or build from 369 exercises, each with its own animated guide.'],
+    ['Log sessions as you coach','Last time\'s numbers are already filled in. Tap to check off sets, with supersets, a rest timer, plate math and new records called out.'],
+    ['Clients train on their own','Clients get their own app for free. They sign in with their name and a PIN, follow your program, and every set they log shows up for you.'],
+    ['Nutrition and progress','Macro targets, a food library, water, habits, weekly check-ins, body measurements and progress photos, all in one place.'],
+    ['Know who needs you','See your week at a glance: sessions done, who hasn\'t trained, packages running low and money in this month.'],
+    ['Works with what they use','Apple Health on iPhone, WHOOP and Oura workouts, calendar sync, monthly progress reports and Excel export.']];
+  const shots=[['clients','Your clients at a glance'],['workout','Logging a live session'],['howto','A guide for every exercise']];
+  const Q=[['Do my clients pay anything?','No. Clients use Trainvo free on any phone or computer. They don\'t need an email or an account, just their name and a PIN you set up.'],
+    ['Can I bring my current programs?','Yes. Copy them from wherever they live, like your notes, a spreadsheet, a PDF or an app like Hevy, and paste. Trainvo sorts out the days, sets, reps, weights, supersets and rest.'],
+    ['Does it work on iPhone and Android?','Yes. Open trainvo.app in your browser and add it to your home screen. It works offline in the gym and syncs when you\'re back online.'],
+    ['Who can see my clients\' information?','Only you and each client. Clients see their own program and logs, never anyone else\'s. Read the <a href="privacy.html">privacy policy</a> for the details.'],
+    ['How do I get access?','Trainvo is invite only while we\'re in early access. Try the demo first, then email us for an invite. Early access is free.']];
+  return`<div class="lp">
+  <nav class="lpnav"><a class="lplogo" href="./">${BMARK}<span>Trainvo</span></a><span class="lplinks"><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></span><a class="btn sm" href="#signin">Sign in</a></nav>
+  <header class="lphero"><div class="lpcopy"><p class="lpkick">For personal trainers</p><h1>Run your training business from one app.</h1>
+    <p class="lplead">Program workouts, log sessions with clients, track their nutrition and progress, and keep packages straight. Your clients get their own app for free.</p>
+    <div class="lpcta"><button type="button" class="btn pri big" data-a="demoGo">Try the demo</button><a class="btn big" href="${INVITE_MAIL}">Get an invite</a></div>
+    <p class="lpsmall">No sign-up for the demo. Sample clients, everything unlocked.</p></div>
+    <div class="lpside">${card}<div class="row" style="justify-content:center;margin-top:10px"><button class="link" data-a="guide" data-k="${(S.auth||{}).tab==='trainer'?'trainer':'client'}">How Trainvo works</button><a class="link" href="support.html">Support</a></div></div></header>
+  <section class="lpshots" aria-label="Screens from the app">${shots.map(([k,t])=>`<figure><img src="img/${k}.webp" alt="${esc(t)}" width="330" height="717" loading="lazy" decoding="async"><figcaption>${esc(t)}</figcaption></figure>`).join('')}</section>
+  <section id="features" class="lpsec"><h2>Everything a trainer needs, nothing extra</h2><div class="lpgrid">${F.map(([t,d])=>`<div class="lpf"><h3>${esc(t)}</h3><p>${esc(d)}</p></div>`).join('')}</div></section>
+  <section id="pricing" class="lpsec"><h2>Simple pricing</h2><div class="lpplans">
+    <div class="lpplan"><h3>Free</h3><p class="lpprice">$0</p><ul><li>Up to 5 clients</li><li>Every feature</li><li>Clients always free</li></ul></div>
+    <div class="lpplan pro"><h3>Pro</h3><p class="lpprice">$19<small>/month</small></p><ul><li>Unlimited clients</li><li>30 days free to start</li><li>Cancel anytime</li></ul></div></div>
+    <p class="lpnote">Trainvo never takes a cut of what your clients pay you. Free for everyone during early access.</p></section>
+  <section id="faq" class="lpsec"><h2>Questions</h2>${Q.map(([q,a])=>`<details class="lpq"><summary>${esc(q)}</summary><p>${a}</p></details>`).join('')}</section>
+  <section class="lpend"><h2>See it with sample clients</h2><div class="lpcta" style="justify-content:center"><button type="button" class="btn pri big" data-a="demoGo">Try the demo</button><a class="btn big" href="${INVITE_MAIL}">Get an invite</a></div></section>
+  <footer class="lpfoot"><span>© ${new Date().getFullYear()} Trainvo</span><a href="support.html">Support</a><button class="link" data-a="privacy">Privacy</button><a href="terms.html">Terms</a><a href="mailto:trainvo.team@gmail.com">trainvo.team@gmail.com</a></footer></div>`}
 function pendingV(){return`<main class="wrap" style="padding-top:40px;max-width:520px"><h1 style="font-size:44px">Almost there</h1><p class="mute" style="margin:6px 0 20px">Trainvo is invite only. Enter the code from the trainer who invited you.</p>
   ${S.err?`<p class="note" style="color:var(--hot)">${esc(S.err)}</p>`:''}<form class="card" data-s="redeem"><label for="rc">Invite code</label><input id="rc" data-f="au" data-k="code" value="${esc((S.auth||{}).code||'')}" autocapitalize="characters" autocomplete="off" required>
   <button class="btn pri big" style="margin-top:16px">Activate my account</button></form><div class="row" style="justify-content:center;margin-top:12px"><button class="link" data-a="tOut">Sign out</button></div></main>`}
@@ -3319,17 +3391,17 @@ function demoData(){const day=864e5,now=Date.now();const C={},X={},M={},N={},E={
   const a=mk({name:'Jordan Lee',goal:'Lose 15 lb and get stronger',notes:'Desk job, tight hips. Trains 3x a week. Check-in due this week.',prog:'Full body · fat loss',text:P.jordan,
     hist:[[30,0],[26,1],[23,0],[19,1],[16,0,'client'],[12,1],[9,0,'trainer','Good depth on goblets. Keep steps up.']],
     measures:[[35,204,38.5],[21,201,37.8],[9,198.5,37.2]],
-    extra:{habits:[],forms:{checkin:true},nutri:{off:false,cal:'2100',p:'170',c:'190',f:'65',water:8,showCal:true},pkg:{buys:[{id:uid(),at:now-45*day,n:12,note:'12-pack'}]}}});
+    extra:{habits:[],forms:{checkin:true},nutri:{off:false,cal:'2100',p:'170',c:'190',f:'65',water:8,showCal:true},pkg:{buys:[{id:uid(),at:now-45*day,n:6,note:'6-pack',amt:480},{id:uid(),at:Math.max(now-4*day,new Date(new Date().getFullYear(),new Date().getMonth(),1).getTime()+3600e3),n:6,note:'6 more',amt:480}]}}});
   a.habits=hab(a,['10,000 steps','8 hours of sleep','Protein at breakfast']);
   const b=mk({name:'Maria Santos',goal:'Return to running after knee rehab',notes:'Cleared by PT. No deep knee flexion yet; box squats and bike only.',prog:'Knee-friendly strength',text:P.maria,
     hist:[[24,0],[20,1],[17,0],[13,1],[10,0],[6,1],[3,0,'trainer','Knee calm after box squats.'],[1,1,'client']],
     measures:[[28,146,31],[14,144,30.5],[2,142.5,30.2]],
-    extra:{habits:[],forms:{intake:now-5*day,checkin:true},nutri:{off:false,cal:'1900',p:'130',c:'200',f:'60',water:8,showCal:true},pkg:{buys:[{id:uid(),at:now-45*day,n:6,note:'6-pack'}]}}});
+    extra:{habits:[],forms:{intake:now-5*day,checkin:true},nutri:{off:false,cal:'1900',p:'130',c:'200',f:'60',water:8,showCal:true},pkg:{buys:[{id:uid(),at:now-45*day,n:6,note:'6-pack',amt:450}]}}});
   b.habits=hab(b,['Knee mobility, 10 min','Walk 20 min','Protein at lunch']);
   const c=mk({name:'Chris Patel',goal:'Add muscle, bench 225',notes:'Loves pressing, skips legs. Leg day is non-negotiable now.',prog:'Upper / Lower · strength',text:P.chris,
     hist:[[27,0],[24,1],[20,0],[17,1,'client'],[13,0],[10,1],[6,0,'trainer','Bench 185 moved fast.'],[2,1]],
     measures:[[30,172,32],[16,175,32.2],[3,177.5,32.4]],
-    extra:{habits:[],forms:{checkin:true},nutri:{off:false,cal:'2950',p:'200',c:'340',f:'90',water:10,showCal:true},pkg:{buys:[{id:uid(),at:now-45*day,n:12,note:'12-pack'}]}}});
+    extra:{habits:[],forms:{checkin:true},nutri:{off:false,cal:'2950',p:'200',c:'340',f:'90',water:10,showCal:true},pkg:{buys:[{id:uid(),at:now-45*day,n:4,note:'Intro pack',amt:300},{id:uid(),at:Math.max(now-4*day,new Date(new Date().getFullYear(),new Date().getMonth(),1).getTime()+3600e3),n:8,note:'8-pack',amt:640}]}}});
   c.habits=hab(c,['Creatine','In bed by 11','Log every meal']);
   const sam=mk({name:'Sam Ortiz',goal:'',notes:'Joined with QR code. Needs intake review and a first program.',created:1,measures:[],extra:{joined:'qr',forms:{intake:now-day},nutri:{off:false,cal:'',p:'',c:'',f:'',water:8,showCal:true}}});
   const me=mk({name:DEMO_TRAINER,goal:'Stay strong, train 4x a week',notes:'',prog:'My Upper / Lower',text:P.me,
