@@ -6,7 +6,7 @@
 <title>Trainvo | App for personal trainers and their clients</title>
 <meta name="description" content="Program workouts, log sessions with clients, track nutrition and progress, and keep session packages straight. Clients get their own app for free.">
 <meta property="og:title" content="Trainvo | App for personal trainers"><meta property="og:description" content="Program workouts, log sessions, track nutrition and progress. Clients use it free."><meta property="og:url" content="https://trainvo.app/"><meta property="og:image" content="https://trainvo.app/img/og.jpg"><meta name="twitter:card" content="summary_large_image">
-<meta name="trainvo-version" content="2026-12-25.1">
+<meta name="trainvo-version" content="2026-12-25.2">
 <script>try{var _th=localStorage.getItem('trainvo.theme');document.documentElement.dataset.theme=(_th==='light'||_th==='dark'||_th==='system')?_th:'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2343e8">
@@ -52,7 +52,7 @@ input,textarea,select{font:inherit;font-size:16px;color:var(--ink);background:va
 .thread{display:flex;flex-direction:column;gap:8px;margin:12px 0}.msg{max-width:84%;align-self:flex-start;display:flex;flex-direction:column;gap:2px}.msg p{margin:0;background:var(--card);border:1px solid var(--line);border-radius:16px 16px 16px 4px;padding:10px 14px;white-space:pre-wrap;word-break:break-word}
 .msg.me{align-self:flex-end;align-items:flex-end}.msg.me p{background:var(--acc);color:#fff;border-color:transparent;border-radius:16px 16px 4px 16px}.msg small{color:var(--mute);font-size:12px}.msg small .link{min-height:24px;font-size:12px}
 .fcard{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:start;background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:10px 14px;font:inherit;color:var(--ink);cursor:pointer}.fcard span{font-size:13px;color:var(--mute)}
-.composer{display:flex;gap:8px;align-items:flex-end;position:sticky;bottom:0;background:var(--bg);padding:8px 0}.composer textarea{min-height:48px;max-height:140px;flex:1}
+.composer{display:flex;gap:8px;align-items:flex-end;position:sticky;bottom:0;background:var(--bg);padding:8px 0 calc(8px + env(safe-area-inset-bottom))}.composer textarea{min-height:48px;max-height:140px;flex:1}
 .frow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}.frow span{flex:1 1 180px;display:flex;flex-direction:column}.frow small{color:var(--mute)}
 .seg.scale{flex-wrap:wrap}.seg.scale button{flex:1 1 auto;font-size:14px}.fans{padding:8px 0;border-top:1px solid var(--line)}.fans p{margin:2px 0 0;white-space:pre-wrap}
 .hab{display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:none;border:0;border-top:1px solid var(--line);padding:10px 2px;font:inherit;color:var(--ink);cursor:pointer;min-height:48px}.hab .box{width:26px;height:26px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;font-weight:700;flex:none}.hab.on .box{background:var(--acc);border-color:var(--acc);color:#fff}.hab.on{color:var(--mute)}
@@ -301,7 +301,7 @@ main{padding:16px 0 120px}
 .pin{letter-spacing:.6em;font-size:24px;text-align:center;font-weight:700;max-width:200px}
 .code{font-family:ui-monospace,Menlo,monospace;letter-spacing:.08em}
 .privacy p{margin:0 0 10px;line-height:1.5}
-#upd{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:40;display:flex;gap:12px;align-items:center;background:var(--ink);color:var(--bg);padding:10px 10px 10px 16px;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.25);width:max-content;max-width:92vw;font-weight:600;font-size:15px}
+#upd{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;display:flex;gap:12px;align-items:center;background:var(--ink);color:var(--bg);padding:10px 10px 10px 16px;border-radius:14px;box-shadow:0 6px 24px rgba(0,0,0,.25);width:max-content;max-width:92vw;font-weight:600;font-size:15px}
 #upd button{background:var(--acc);color:var(--on);border:0;border-radius:10px;min-height:40px;padding:0 14px;font-weight:700}
 .bkp{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--soft);border-radius:12px;padding:8px 8px 8px 14px;margin:6px 0 10px;font-size:14px}
 .side{background:var(--soft);border-radius:16px;padding:14px 16px;margin-bottom:12px}
@@ -438,7 +438,12 @@ function toast(m){toast.u=null;toastEl.classList.remove('undo');toastEl.textCont
 function toastUndo(m,fn){toast.u=fn;toastEl.innerHTML=`<span>${esc(m)}</span><button type="button" class="undo-b">Undo</button>`;toastEl.classList.add('show','undo');clearTimeout(toast.t);toast.t=setTimeout(()=>{toastEl.classList.remove('show','undo');toast.u=null},5000)}
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#toast .undo-b')&&toast.u){const f=toast.u;toast.u=null;toastEl.classList.remove('show','undo');f()}},true);
 const themePref=()=>{try{const t=localStorage.getItem('trainvo.theme');return['light','dark','system'].includes(t)?t:'dark'}catch(e){return'dark'}};
-function applyTheme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem('trainvo.theme',t)}catch(e){}const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#f3f4f7':'#2343e8'}
+function applyTheme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem('trainvo.theme',t)}catch(e){}const m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='light'?'#f3f4f7':'#2343e8';statusBar()}
+// iPhone app: keep the clock and battery readable on the app's own background.
+function statusBar(){try{const P=window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()&&Capacitor.Plugins&&Capacitor.Plugins.StatusBar;if(!P)return;
+  const t=themePref(),dark=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);
+  P.setStyle({style:dark?'DARK':'LIGHT'}).catch(()=>{});P.setBackgroundColor&&P.setBackgroundColor({color:dark?'#0d0f14':'#f3f4f7'}).catch(()=>{})}catch(e){}}
+setTimeout(statusBar,0);try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',statusBar)}catch(e){}
 function reMenu(){const k=S.menuCur;if(k&&A[k])setTimeout(()=>A[k](),0)}
 const themeRow=()=>`<div style="padding:4px 2px"><b>Theme</b><small style="display:block;color:var(--mute)">On this device. Dark is the default.</small><div class="seg" style="margin-top:8px">${[['dark','Dark'],['light','Light'],['system','System']].map(([k,l])=>`<button type="button" class="${themePref()===k?'on':''}" data-a="themeSet" data-k="${k}">${l}</button>`).join('')}</div></div>`;
 const WHATS_NEW_VER='2026-12-23.4';
@@ -4239,7 +4244,7 @@ function stravaPush(s){if(!sb||S.demo||!s||s.src||!(wearProv&&wearProv.strava))r
   const body={s:{id:s.id,name:s.dayName||'Workout',start:s.start,end:s.end,local:new Date(s.start-off).toISOString(),unit:wUnit(c),exercises:(s.exercises||[]).map(e=>({name:e.name,type:e.type,sets:(e.sets||[]).map(x=>({r:x.r,w:x.w,t:x.t,ar:x.ar,aw:x.aw,at:x.at,done:!!x.done}))}))}};
   if(mode==='client')body.ct=ctoken();else body.cid=s.cid;
   sb.functions.invoke('wearables/push',{body}).then(r=>{if(r&&r.data&&r.data.ok)toast('Posted to Strava')}).catch(()=>{})}
-const appBack=()=>NATIVE?SITE:location.origin+location.pathname;
+const appBack=()=>NATIVE?SITE+'done.html':location.origin+location.pathname;
 async function wearLoadClient(sync){const t=ctoken();if(!t||!sb||S.demo)return;try{const r=await sb.rpc('client_wear',{p_token:t});if(r.data&&!r.data.error)S.wear={links:r.data.links||[]}}catch(e){}
   if(sync&&S.wear&&S.wear.links.length){try{const r=await sb.functions.invoke('wearables/sync',{body:{ct:t}});const res=(r.data||{}).result||{};const n=Object.values(res).reduce((a,x)=>a+((x&&x.added)||0),0);
     if(n){await clientLoad(t);if(S.view==='chome')render();toast(`${plur(n,'workout')} added from your tracker`)}}catch(e){}}}

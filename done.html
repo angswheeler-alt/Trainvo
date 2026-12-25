@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>All set · Trainvo</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2343e8">
+<link rel="icon" type="image/svg+xml" href="logo.svg"><link rel="apple-touch-icon" href="icon-180.png">
+<style>
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2")}
+:root{color-scheme:light dark;--bg:light-dark(#f3f4f7,#0d0f14);--card:light-dark(#fff,#161a22);--ink:light-dark(#11131a,#eef0f5);--mute:light-dark(#596070,#9ca3b2);--line:light-dark(#dfe3ea,#2a3140);--acc:light-dark(#2343e8,#7b90ff);--hot:light-dark(#c2410c,#ff9b6b)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,sans-serif;padding:24px}
+.card{max-width:420px;width:100%;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px 24px;text-align:center}
+h1{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;font-size:40px;line-height:1.05;margin:12px 0 8px}
+p{color:var(--mute);margin:0 0 16px}.big{font-size:44px;line-height:1}
+.btn{display:inline-block;background:var(--acc);color:#fff;text-decoration:none;font-weight:600;border-radius:12px;padding:12px 18px}
+</style>
+</head>
+<body>
+<main class="card"><div class="big" id="i">✅</div><h1 id="t">All set</h1><p id="m">You can close this page and go back to the Trainvo app.</p>
+<p style="font-size:14px">On iPhone, swipe up from the bottom and tap Trainvo, or tap "◀ Trainvo" at the top left.</p>
+<a class="btn" href="./">Use Trainvo in the browser instead</a></main>
+<script>
+// Where Safari lands after connecting a tracker or paying from inside the iPhone app.
+(function(){var h=new URLSearchParams(location.hash.slice(1)),T=document.getElementById('t'),M=document.getElementById('m'),I=document.getElementById('i');
+var name={whoop:'WHOOP',oura:'Oura',strava:'Strava'};var w=h.get('wear'),bad=function(t,m){I.textContent='⚠️';T.textContent=t;M.textContent=m};
+if(w){var pv=h.get('provider');if(w==='ok'){T.textContent=(name[pv]||'Tracker')+' connected';M.textContent='Go back to the Trainvo app. Your workouts will show up there.'}
+  else if(w==='cancelled'||w==='expired')bad('Not connected','Nothing was connected. Go back to Trainvo and try again if you want.');
+  else if(name[w]){T.textContent=name[w]+' connected';M.textContent='Go back to the Trainvo app. Your workouts will show up there.'}
+  else if(w==='denied')bad('Not connected','You said no on the other site, so nothing was connected. You can try again from Trainvo anytime.');
+  else bad("That didn't finish",'Go back to Trainvo and try connecting again.')}
+else if(h.get('paid')==='ok'){T.textContent='Payment done';M.textContent='Thanks! Go back to the Trainvo app. Your sessions will show up there in a moment.'}
+else if(h.get('paid')==='cancel'||h.get('sub')==='cancel')bad('Payment canceled','Nothing was charged. Go back to the Trainvo app.');
+else if(h.get('sub')==='ok'){T.textContent='Trainvo Pro is on';M.textContent='Go back to the Trainvo app to keep going.'}
+else if(h.get('pay')==='linked'){T.textContent='Payouts set up';M.textContent='Go back to the Trainvo app. It can take a minute for Stripe to finish checking.'}
+else if(h.get('pay')==='retry')bad('That link expired','Go back to the Trainvo app and tap Set up payouts again.');})();
+</script>
+</body>
+</html>
