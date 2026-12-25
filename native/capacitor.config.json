@@ -3,12 +3,14 @@
   "appName": "Trainvo",
   "webDir": "www",
   "ios": {
-    "contentInset": "always",
-    "limitsNavigationsToAppBoundDomains": false
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": false,
+    "backgroundColor": "#0d0f14"
   },
   "plugins": {
     "LocalNotifications": {
       "presentationOptions": []
     }
-  }
+  },
+  "backgroundColor": "#0d0f14"
 }

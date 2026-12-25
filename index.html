@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Trainvo | App for personal trainers and their clients</title>
 <meta name="description" content="Program workouts, log sessions with clients, track nutrition and progress, and keep session packages straight. Clients get their own app for free.">
 <meta property="og:title" content="Trainvo | App for personal trainers"><meta property="og:description" content="Program workouts, log sessions, track nutrition and progress. Clients use it free."><meta property="og:url" content="https://trainvo.app/"><meta property="og:image" content="https://trainvo.app/img/og.jpg"><meta name="twitter:card" content="summary_large_image">
-<meta name="trainvo-version" content="2026-12-24.2">
+<meta name="trainvo-version" content="2026-12-25.1">
 <script>try{var _th=localStorage.getItem('trainvo.theme');document.documentElement.dataset.theme=(_th==='light'||_th==='dark'||_th==='system')?_th:'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2343e8">
@@ -31,7 +31,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 h1,h2,h3,h4{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
 button{font:inherit;color:inherit;cursor:pointer}
-html{scroll-padding-top:84px}html,body{touch-action:pan-x pan-y}button,a,input,select,textarea,label,[data-a]{touch-action:manipulation}
+html{scroll-padding-top:84px;background:var(--bg)}html,body{touch-action:pan-x pan-y}button,a,input,select,textarea,label,[data-a]{touch-action:manipulation}
 input,textarea,select{font:inherit;font-size:16px;color:var(--ink);background:var(--fld);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .wrap{max-width:760px;margin:0 auto;padding:0 16px}
@@ -99,7 +99,11 @@ label.chk{display:flex;align-items:center;gap:10px;margin-top:10px;font-weight:6
 </head>
 <body>
 <style>
-.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+body{padding-bottom:env(safe-area-inset-bottom)}
+#app>main.wrap:first-child{padding-top:calc(40px + env(safe-area-inset-top))!important}#app>.lp:first-child{padding-top:env(safe-area-inset-top)}
+.demobar+.top,.demobar~header.top{padding-top:0}
+.sheet{padding-bottom:calc(28px + env(safe-area-inset-bottom))!important}
 .top .wrap{display:flex;align-items:center;gap:10px;min-height:64px}
 .top h1{flex:1;font-size:34px}
 .btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
