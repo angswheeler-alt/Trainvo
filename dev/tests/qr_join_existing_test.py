@@ -10,7 +10,7 @@ async def main():
       await pg.route('http://app.test/',lambda r:r.fulfill(path='/home/claude/repbook/index.html',content_type='text/html'));await pg.goto('http://app.test/');await pg.wait_for_timeout(300);return pg
     pg=await page()
     # owner signup (first user = admin in mock)
-    await pg.click('[data-a=authTab][data-k=trainer]');await pg.click('[data-a=authMode]');await pg.fill('#ac','X');await pg.fill('#an','Sam Ang');await pg.fill('#ae','s@x.com');await pg.fill('#ap','secret1');await pg.click('form .btn.pri');await pg.wait_for_timeout(500)
+    await pg.click('[data-a=authTab][data-k=trainer]');await pg.click('[data-a=authMode]');await pg.fill('#an','Sam Ang');await pg.fill('#ae','s@x.com');await pg.fill('#ap','secret1');await pg.click('form .btn.pri');await pg.wait_for_timeout(500)
     print('home tabs:',await pg.locator('.tabs button').all_inner_texts())
     # Me tab
     await pg.click('[data-a=htab][data-k=me]');await pg.click('[data-a=meSetup]');await pg.wait_for_timeout(200)
@@ -26,7 +26,7 @@ async def main():
     # real client
     await pg.click('[data-a=newClient]');await pg.fill('#cfn','Test Client');await pg.click('.sheet .btn.pri');await pg.wait_for_timeout(1000)
     await pg.wait_for_timeout(300);await pg.click('[data-a=cOpts]');await pg.wait_for_timeout(150);await pg.click('.sheet [data-a=tSend]');await pg.wait_for_timeout(200)
-    imsg=await pg.input_value('#msgbox');scode=(imsg.split('setup code: ')+['',''])[1].split(',')[0] if 'setup code: ' in imsg else '';print('setup code in invite:',scode);await pg.click('.sheet [data-a=mClose]')
+    imsg=await pg.input_value('#msgbox');import re as _re;mm=_re.search(r'setup=([A-Z0-9]+)',imsg);scode=mm.group(1) if mm else '';print('code from link:',scode);await pg.click('.sheet [data-a=mClose]')
     # QR join attempt by a client who is already on the list
     await pg.evaluate("(()=>{const d=JSON.parse(localStorage.getItem('__mockdb'));Object.values(d.trainers).forEach(t=>t.join_code='QRTEST1');localStorage.setItem('__mockdb',JSON.stringify(d))})()");await pg.reload();await pg.wait_for_timeout(600)
     if await pg.locator('[data-a=home]').count(): await pg.click('[data-a=home]')
