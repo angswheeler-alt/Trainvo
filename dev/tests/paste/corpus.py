@@ -155,3 +155,31 @@ Plank 3 x 1:00
 Hollow hold 3 x 0:30
 Dead hang 2 x 45"
 Bike 10 min easy"""
+
+C["paren_days"] = """Upper A (push focus)
+1. Bench Press: 3 x 10, 75
+2. T-Bar Row: 3 x 10, 35 seated row 45each side
+3. Shoulder Press: 3 x 10 22.5
+4. Lateral Raise: 3 x 10, 10
+5. Face Pull: 3 x 10, 15
+6. Cable Overhead Tricep Extension: 3 x 10, 25
+7. Dead Bug Crunch: 3 x 12, 8
+8. Fly Chest Press: 3 x 10, 25each
+Upper B (pull focus)
+1. Pull-ups (assisted): 3 x 8, 69
+2. Incline db press: 3 x 10, 30each
+3. Lat Pulldown: 3 x 12, 85
+4. 1 Handed Cable Row: 3 x 12, 30
+5. Bicep Cable Curl: 3 x 12, 15
+6. Face Pull: 3 x 10, 15
+7. Plank Hip Dip: 3 x 6/side
+8. Leg raises
+Lower (your session)
+1. Glute Bridge: 3 x 12, bodyweight
+    1. Trap Bar Deadlift: 3 x 10, 135
+2. Landmine Squat to Press: 3 x 10, 30
+3. Hamstring Curl: 3 x 10, 100
+4. Lat Pulldown: 3 x 12, 70
+5. Ball Slams: 3 x 15, 12
+6. Dead Bug: 3 x 8/side
+    1. Rowing: 6 rounds, 20s on / 30s off"""

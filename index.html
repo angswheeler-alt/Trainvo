@@ -6,7 +6,7 @@
 <title>Trainvo | App for personal trainers and their clients</title>
 <meta name="description" content="Program workouts, log sessions with clients, track nutrition and progress, and keep session packages straight. Clients get their own app for free.">
 <meta property="og:title" content="Trainvo | App for personal trainers"><meta property="og:description" content="Program workouts, log sessions, track nutrition and progress. Clients use it free."><meta property="og:url" content="https://trainvo.app/"><meta property="og:image" content="https://trainvo.app/img/og.jpg"><meta name="twitter:card" content="summary_large_image">
-<meta name="trainvo-version" content="2026-12-26.1">
+<meta name="trainvo-version" content="2026-12-28.1">
 <script>try{var _th=localStorage.getItem('trainvo.theme');document.documentElement.dataset.theme=(_th==='light'||_th==='dark'||_th==='system')?_th:'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2343e8">
@@ -792,6 +792,8 @@ function prepLine(t){const R={kind:'line',l:t,notes:[]};
   // A name followed by a date ("legs 12/22") is a day heading.
   let hm=l.match(/^([A-Za-z][A-Za-z &+\/]*?)\s*[-–:,]?\s*(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)$/);
   if(hm&&isHdrWords(hm[1]))return{kind:'header',name:hm[1][0].toUpperCase()+hm[1].slice(1)+' '+hm[2]};
+  hm=l.match(/^([A-Za-z][A-Za-z &+\/]*?)\s*\(([^)]*)\)\s*:?\s*$/);
+  if(hm&&!/\d\s*[x×]\s*\d/.test(hm[2])&&!/^(super\s*set|giant|tri[\s-]?set|circuit|emom|amrap|complex|warm|cool|finisher|mobility|activation)/i.test(hm[1])&&(isHdrWords(hm[1])||DAYRE.test(hm[1])))return{kind:'header',name:hm[1].trim()+' ('+hm[2].trim()+')'};
   // "135 lbs" or "40 lbs each" on its own line is the weight for the exercise above.
   hm=l.match(/^@?\s*(\d+(?:\.\d+)?)\s*(lbs?|kg|#|pounds)\s*(each(?: hand| side)?|per (?:hand|side|arm)|total)?\s*$/i);
   if(hm)return{kind:'weight',w:hm[1],note:hm[3]?(/^each$/i.test(hm[3])?'each hand':hm[3]):''};
@@ -810,6 +812,13 @@ function prepLine(t){const R={kind:'line',l:t,notes:[]};
     const kind=m[1].toLowerCase().replace(/\s|-/g,'');
     const label=/^(circuit|emom|amrap|complex)$/.test(kind)?m[1][0].toUpperCase()+m[1].slice(1).toLowerCase()+(info?' ('+info+')':''):'';
     return{kind:'group',rounds:r&&!/min/i.test(info)?Math.min(20,+r[1]):0,label}}
+  l=l.replace(/(\d)(each|ea)\b/gi,'$1 $2');
+  l=l.replace(/(\d+\s*[x×]\s*\d+(?:\s*-\s*\d+)?(?:\s*\/\s*(?:side|leg|arm))?)\s*,\s*(\d+(?:\.\d+)?)\s*(lbs?|kg|#)?(?:\s+(each(?:\s+(?:side|hand|arm))?|ea|per\s+(?:side|hand)))?(?=$|[\s,;])(?!\s*,\s*\d)/i,(x,a,w,u,e)=>{if(e)R.notes.push(/^e(a|ach)$/i.test(e)?'each hand':e.toLowerCase());return a+' @ '+w});
+  // Assisted pull-ups/dips: the weight is the assist, so say so.
+  if(/assist/i.test(l)&&/@\s*\d/.test(l))R.notes.push('assist weight');
+  // "6 rounds, 20s on / 30s off" -> 6 timed sets with 30s rest
+  hm=l.match(/^(.*?)[:\s-]+(\d+)\s*(?:rounds?|sets?|x)\s*,?\s*(\d+)\s*(s|sec|secs|seconds)\s*on\s*\/?\s*(\d+)\s*(s|sec|secs|seconds)\s*off\s*$/i);
+  if(hm){R.l=hm[1].trim()+' '+hm[2]+'x'+hm[3]+'s';R.notes.push(hm[3]+'s on / '+hm[5]+'s off');R.rest=+hm[5];R.hasSets=true;if(/^(row|rowing|rower|erg)$/i.test(hm[1].replace(/^([A-Za-z]?\d+[a-e]?[.):])\s*/,'').trim()))R.rename='Rowing Machine';return R}
   // Weights by percent or RPE are notes, not pounds.
   l=l.replace(/@?\s*(\d+(?:\.\d+)?)\s*%\s*(?:of\s*)?(1\s*rm|max|e1rm|tm)?/i,(x,a,b)=>{R.notes.push(a+'%'+(b?' '+b.replace(/\s/g,'').toUpperCase():' 1RM'));return' '});
   l=l.replace(/@\s*(?=(rpe|rir)\b)/i,'');
@@ -888,6 +897,7 @@ function parse(text){
   for(const raw of prepText(text).split(/\r?\n/)){
     const t0=raw.trim();if(!t0){grp=null;continue}
     const P=prepLine(t0);if(P.kind==='skip')continue;
+    if(P.kind==='line'&&/^\s{2,}(\d+[.)]|[-•*])\s/.test(raw))P.sub=true;   // indented "1." under an exercise = do it with the one above
     const lastOf=()=>curd&&curd.exercises.length?curd.exercises[curd.exercises.length-1]:null;
     if(P.kind==='set'){const e=lastOf();if(e){if(e._bare){e.sets=[];e._bare=false;e.type=P.set.t?'time':'reps'}e.sets.push(P.set);continue}}
     if(P.kind==='rest'){const e=lastOf();
@@ -907,6 +917,8 @@ function parse(text){
       if(P.rename&&k===0)e.name=P.rename;
       if(P.sets&&k===0){e.sets=P.sets.map(x=>({...x}));e.type=P.sets[0].t?'time':'reps'}
       if(P.bare&&k===0)e._bare=true;
+      if(P.rest&&k===0)e.rest=P.rest;
+      if(P.sub&&k===0&&(curd===d0&&n0>0))e.ss=true;
       if(e.name&&e.name===e.name.toLowerCase())e.name=e.name.replace(/\b(rdl|sldl|ohp|db|kb|trx|ez|ssb|rfess|ghr)\b/g,x=>x.toUpperCase()).replace(/^./,c=>c.toUpperCase());
       if(!P.hasSets&&e.type==='time'&&+((e.sets[0]||{}).t||0)>=300&&!grp)e.sets=e.sets.slice(0,1);
       if(!e.rest){const rm=(e.notes||'').match(/\brest\s*:?\s*(\d+(?:\.\d+)?\s*(?:-\s*\d+)?\s*(?:s|sec|secs|seconds|m|min|mins|minutes)?)\b/i);if(rm)e.rest=secOf(rm[1])}
