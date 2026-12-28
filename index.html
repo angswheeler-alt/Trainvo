@@ -6,7 +6,7 @@
 <title>Trainvo | App for personal trainers and their clients</title>
 <meta name="description" content="Program workouts, log sessions with clients, track nutrition and progress, and keep session packages straight. Clients get their own app for free.">
 <meta property="og:title" content="Trainvo | App for personal trainers"><meta property="og:description" content="Program workouts, log sessions, track nutrition and progress. Clients use it free."><meta property="og:url" content="https://trainvo.app/"><meta property="og:image" content="https://trainvo.app/img/og.jpg"><meta name="twitter:card" content="summary_large_image">
-<meta name="trainvo-version" content="2026-12-28.1">
+<meta name="trainvo-version" content="2026-12-28.2">
 <script>try{var _th=localStorage.getItem('trainvo.theme');document.documentElement.dataset.theme=(_th==='light'||_th==='dark'||_th==='system')?_th:'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2343e8">
@@ -363,6 +363,8 @@ textarea{min-height:240px;line-height:1.5;resize:vertical}
 label{display:block;font-size:14px;font-weight:600;margin:14px 0 6px}
 .pv{display:grid;gap:4px;margin-top:8px}
 .pvx{display:grid;grid-template-columns:1fr auto;column-gap:8px;row-gap:2px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.pvx>*{grid-column:1}.pvx>.x{grid-column:2;grid-row:1/span 3}.pvx>.tag{justify-self:start}
+.pvlast{font-size:13px;color:var(--mute)}.pvlast .link{font-size:13px;margin-inline-start:6px}
+.pvcarry{margin-bottom:12px;border-color:var(--acc)}
 .pvx b{font-weight:600}.pvx span{color:var(--mute);font-size:14px}
 .tag{font-size:12px;background:var(--soft);color:var(--acc);border-radius:6px;padding:2px 6px;font-weight:600}
 #modal[hidden]{display:none}
@@ -606,6 +608,10 @@ const selfC=()=>Object.values(S.clients).find(c=>c.self);
 const sorted=()=>Object.values(S.clients).filter(c=>!c.self).sort((a,b)=>(a.name||'').localeCompare(b.name||''));
 function lastFor(cid,name,skip){const k=(name||'').trim().toLowerCase();if(!k)return null;
   for(const s of doneSessions(cid)){if(s.id===skip)continue;const e=s.exercises.find(x=>(x.name||'').trim().toLowerCase()===k&&x.sets.some(y=>y.done));if(e)return{at:s.start,ex:e}}return null}
+const exKey=n=>{n=String(n||'').trim().toLowerCase().replace(/\s+/g,' ');const c=(typeof tCanon==='function'&&tCanon(n))||(LIBALIAS&&LIBALIAS[n]);return String(c||n).toLowerCase().replace(/(?<=[a-z]{3})s$/,'')};
+function lastMatch(cid,name){const k=exKey(name);if(!k)return null;
+  for(const s of doneSessions(cid)){if(s.src)continue;const e=s.exercises.find(x=>exKey(x.name)===k&&x.sets.some(work));if(e)return{at:s.start,ex:e}}return null}
+const lastToSets=(ex)=>ex.sets.filter(work).map(x=>({w:x.aw?String(x.aw):'',r:x.ar?String(x.ar):'',t:x.at?String(x.at):''}));
 function setText(s,type){const k=s.k?` (${s.k.toUpperCase()})`:'',rp=s.rpe?` @${s.rpe}`:'';if(type==='time')return(s.aw?s.aw+' × ':'')+fSecs(s.at||0)+k;return(s.aw?`${s.aw} × ${s.ar||0}`:`${s.ar||0} reps`)+rp+k}
 const work=x=>x.done&&x.k!=='w';
 const SETK={w:'Warm-up set',d:'Drop set',f:'To failure'};
@@ -1389,6 +1395,9 @@ function tCanon(n){n=String(n||'').trim().toLowerCase();const m=LIB.find(l=>l.na
 function tPrev(){const d=parse(S.imp.text||'');if(!d.length)return'<p class="note">Your preview shows here as you type.</p>';
   return d.map(x=>`<div class="tpd"><b>${esc(x.name)}</b>${x.exercises.map(e=>{const cn=tCanon(e.name);return`<div class="tpx"><span class="${cn?'ok':''}">${esc(cn||e.name)}</span><small>${esc(exSum(e))}</small></div>`}).join('')||'<div class="tpx"><small>No exercises yet</small></div>'}</div>`).join('')}
 let tT=null;function tLive(el){const sg=document.getElementById('tsug');if(sg)sg.innerHTML=tSug(el);clearTimeout(tT);tT=setTimeout(()=>{const pv=document.getElementById('tprev');if(pv)pv.innerHTML=tPrev()},250)}
+// Swap an imported exercise between what was pasted and what the client did last time.
+function impLast(e,on){if(on&&!e._last){const L=lastMatch(S.imp.cid,e.name);if(!L)return;const ls=lastToSets(L.ex);if(!ls.length)return;e._orig=e.sets;e._otype=e.type;e.sets=ls;e.type=L.ex.type==='time'?'time':'reps';e._last=true}
+  else if(!on&&e._last){e.sets=e._orig;e.type=e._otype;delete e._orig;delete e._otype;delete e._last}}
 function importV(){const I=S.imp,c=I.tpl?{name:'template',programs:[]}:S.clients[I.cid];if(!c){S.view='home';return home()}
   const head=`<header class="top"><div class="wrap"><button class="ghost" data-a="iCancel">Cancel</button><h1 style="text-align:center;font-size:26px">${I.typing&&!I.days?'Type workout':'Paste workout'}</h1><span style="width:64px"></span></div></header>`;
   if(!I.days&&I.typing)return head+`<main class="wrap"><p class="note">${I.tpl?'New template':'For '+esc(c.name)}. Type one exercise per line, and each day's name on its own line. Pick from the suggestions to match the exercise list and its form tips.</p>
@@ -1401,9 +1410,12 @@ function importV(){const I=S.imp,c=I.tpl?{name:'template',programs:[]}:S.clients
   <textarea data-f="itext" placeholder="Day 1 - Upper&#10;Bench Press 4x8 @ 135&#10;Lat Pulldown 3x12&#10;Plank 3x45s" aria-label="Workout text">${esc(I.text)}</textarea>
   <div class="row" style="margin-top:12px"><button class="btn pri" data-a="iParse">Preview</button><button class="btn" data-a="iExample">Use example</button></div></main>`;
   const ps=c.programs||[];const tot=I.days.reduce((a,d)=>a+d.exercises.length,0);
+  const mt=I.tpl?[]:I.days.flatMap(d=>d.exercises).filter(e=>lastMatch(I.cid,e.name)),mu=mt.filter(e=>e._last).length,fn=esc((c.name||'').split(' ')[0]);
   return head+`<main class="wrap"><p class="note">Found ${I.days.length} day${I.days.length>1?'s':''} and ${tot} exercises. Remove anything that came through wrong; you can fine-tune sets after.</p>
+  ${mt.length?`<div class="card pvcarry"><b>${mt.length} ${mt.length===1?'exercise':'exercises'} ${fn} has done before</b><p class="note" style="margin:4px 0 10px">Each one shows what ${fn} did last time. Tap <b>Use last</b> to copy those sets, reps and weights in, or keep what you pasted.</p><div class="row"><button type="button" class="btn sm${mu<mt.length?' pri':''}" data-a="iLastAll" data-k="1">Use last for all ${mt.length}</button>${mu?`<button type="button" class="btn sm" data-a="iLastAll" data-k="0">Use pasted for all</button>`:''}</div></div>`:''}
   ${I.days.map((d,i)=>`<section class="card" style="margin-bottom:12px"><div class="edh"><input data-f="idname" data-i="${i}" value="${esc(d.name)}" aria-label="Day name"><div class="mini"><button data-a="iDelDay" data-i="${i}" aria-label="Remove day">✕</button></div></div>
-  ${sideList('Warm-up',d.warmup)}<div class="pv">${d.exercises.map((e,j)=>`<div class="pvx"><b>${esc(e.name)}</b><span>${esc(exSum(e))}${e.notes?' · '+esc(e.notes):''}</span>${e.type==='time'?'<span class="tag">Timed</span>':''}<button class="x" data-a="iDelEx" data-i="${i}" data-j="${j}" aria-label="Remove exercise">✕</button></div>`).join('')}</div></section>`).join('')}
+  ${sideList('Warm-up',d.warmup)}<div class="pv">${d.exercises.map((e,j)=>{const L=!I.tpl&&lastMatch(I.cid,e.name);const lt=L?lastToSets(L.ex):[];
+    return`<div class="pvx"><b>${esc(e.name)}</b><span>${esc(exSum(e))}${e.notes?' · '+esc(e.notes):''}${e._last?' <span class="tag">Last time</span>':''}</span>${e.type==='time'?'<span class="tag">Timed</span>':''}${L&&lt.length?`<span class="pvlast">${e._last?`Pasted: ${esc(exSum({...e,sets:e._orig}))}`:`Last time ${esc(fShort(L.at))}: ${esc(L.ex.sets.filter(work).map(x=>setText(x,L.ex.type)).join(', '))}`} <button type="button" class="link" data-a="iLast" data-i="${i}" data-j="${j}">${e._last?'Use pasted':'Use last'}</button></span>`:''}<button class="x" data-a="iDelEx" data-i="${i}" data-j="${j}" aria-label="Remove exercise">✕</button></div>`}).join('')}</div></section>`).join('')}
   ${I.tpl?`<label for="ipname">Template name</label><input id="ipname" data-f="ipname" value="${esc(I.pname)}">`:`<label for="itarget">Add to</label><select id="itarget" data-f="itarget"><option value="new"${I.target==='new'?' selected':''}>New program</option>${ps.map(p=>`<option value="${esc(p.id)}"${I.target===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select>${I.target==='new'?`<label for="ipname">Program name</label><input id="ipname" data-f="ipname" value="${esc(I.pname)}">`:''}`}
   <div class="row" style="margin-top:18px"><button class="btn pri" data-a="iSave">Add to ${esc(c.name)}</button><button class="btn" data-a="iBack">Edit text</button></div></main>`}
 
@@ -3648,8 +3660,10 @@ const A={
   iBack:()=>{S.imp.days=null;render()},
   iCancel:()=>{if(S.imp&&S.imp.tpl){S.imp=null;go('home',{htab:'tpl'})}else go('client')},
   iDelDay:b=>{S.imp.days.splice(+b.dataset.i,1);if(!S.imp.days.length)S.imp.days=null;render()},
+  iLast:b=>{const{i,j}=ij(b);const e=S.imp.days[i].exercises[j];impLast(e,!e._last);render()},
+  iLastAll:b=>{const on=b.dataset.k==='1';S.imp.days.forEach(d=>d.exercises.forEach(e=>{if(lastMatch(S.imp.cid,e.name))impLast(e,on)}));render()},
   iDelEx:b=>{const{i,j}=ij(b);S.imp.days[i].exercises.splice(j,1);if(!S.imp.days[i].exercises.length)S.imp.days.splice(i,1);if(!S.imp.days.length)S.imp.days=null;render()},
-  iSave:()=>{const I=S.imp;if(I.tpl){saveTpl({id:uid(),name:(I.pname||'Template').trim()||'Template',days:I.days});S.imp=null;go('home',{htab:'tpl'});toast('Template saved');return}
+  iSave:()=>{const I=S.imp;(I.days||[]).forEach(d=>d.exercises.forEach(e=>{delete e._orig;delete e._otype;delete e._last}));if(I.tpl){saveTpl({id:uid(),name:(I.pname||'Template').trim()||'Template',days:I.days});S.imp=null;go('home',{htab:'tpl'});toast('Template saved');return}
     const c=cl(S.clients[I.cid]);c.programs=c.programs||[];
     if(I.target==='new')c.programs.push({id:uid(),name:(I.pname||'Program').trim()||'Program',days:I.days});else{const p=c.programs.find(x=>x.id===I.target);p.days.push(...I.days)}
     saveClient(c);const n=I.days.length;S.imp=null;go('client',{cid:c.id,tab:'program'});toast(`Added ${n} day${n>1?'s':''}`)},
