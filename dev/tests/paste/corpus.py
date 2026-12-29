@@ -183,3 +183,14 @@ Lower (your session)
 5. Ball Slams: 3 x 15, 12
 6. Dead Bug: 3 x 8/side
     1. Rowing: 6 rounds, 20s on / 30s off"""
+
+C["run_on_lines"] = """WARM-UP (8 min) Cat-cow x 10 Hip circles x 10/side Shoulder rolls x 10 Ankle circles x 10/side
+
+DAY 1 squat heels raised -- 3x12 -- 35 Step-up -- 3x10/side -- 10 lbs each hand Glute bridge -- 3x12 -- BW Incline press machine -- 3x10-12 -- 15 incline bench 55 Seated cable row -- 3x12 -- 65 Bird dog -- 3x8/side -- BW Pallof press -- 3x10/side -- 15 lbs
+Tricep push down 3x10-12 15
+Cool-down: Hip flexor stretch, hamstring stretch, chest opener, diaphragmatic breathing x 5 min
+
+DAY 2
+Tbrap bar 125 Romanian deadlift -- 3x10-12 -- 45 lbs TRX supported lunge -- 3x8/side -- BW Seated DB shoulder press -- 3x10-12 -- 15 Lat pulldown -- 3x12 -- 70 Face pull -- 3x12-15 -- 12 20 Single-leg glute bridge -- 3x10/side -- BW Bicep curl -- 3x12 -- 12-15 lbs Bird dog -- 3x8/side -- BW
+Cat dog 16 8lb
+Cool-down: Hip flexors, hamstrings, diaphragmatic breathing x 5 min"""

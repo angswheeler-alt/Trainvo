@@ -6,7 +6,7 @@
 <title>Trainvo | App for personal trainers and their clients</title>
 <meta name="description" content="Program workouts, log sessions with clients, track nutrition and progress, and keep session packages straight. Clients get their own app for free.">
 <meta property="og:title" content="Trainvo | App for personal trainers"><meta property="og:description" content="Program workouts, log sessions, track nutrition and progress. Clients use it free."><meta property="og:url" content="https://trainvo.app/"><meta property="og:image" content="https://trainvo.app/img/og.jpg"><meta name="twitter:card" content="summary_large_image">
-<meta name="trainvo-version" content="2026-12-28.2">
+<meta name="trainvo-version" content="2026-12-29.1">
 <script>try{var _th=localStorage.getItem('trainvo.theme');document.documentElement.dataset.theme=(_th==='light'||_th==='dark'||_th==='system')?_th:'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2343e8">
@@ -758,9 +758,32 @@ function normPiece(x){let note=[];
 const EMO=/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu;
 const DIST=/(\d+(?:\.\d+)?)\s*(m|meters?|metres?|yd|yds|yards?|ft|feet|km|mi|miles?)(?![a-z])/i;
 // Markdown tables and "Exercise: X | Sets: 3 | Reps: 10" rows become plain lines.
+
+// Lines where several exercises got joined together (common when copying from Notes):
+// "DAY 1 Squat -- 3x12 -- 35 Step-up -- 3x10/side -- 10 lbs each hand Glute bridge -- 3x12 -- BW"
+const RUNSEG=/\s*(?:--|—|–)\s*(\d+\s*[x×]\s*\d+(?:\s*-\s*\d+)?(?:\s*\/\s*(?:side|leg|arm|each))?)\s*(?:--|—|–)?\s*/gi;
+const RUNW=/^((?:\d+(?:\.\d+)?(?:\s*-\s*\d+(?:\.\d+)?)?\s*(?:lbs?|kg|#)?(?:\s*\/\s*side)?(?:\s+(?:each(?:\s+(?:hand|side|arm))?|per\s+(?:side|hand)))?)|bw|bodyweight)(?=\s|$)\s*/i;
+function splitTail(r){r=r.trim();if(!/\d/.test(r))return['',r];   // [leftover for the exercise before, next exercise name]
+  const m=r.match(/^(.*\d(?:\s*(?:lbs?|kg|#))?)\s+(\D+)$/i);return m?[m[1].trim(),m[2].trim()]:[r,'']}
+function splitRunOn(line){const out=[];let t=line.trim();
+  // warm-up or cool-down label with its moves on the same line
+  let m=t.match(/^((?:warm[\s-]?up|cool[\s-]?down|mobility)\s*(?:\([^)]*\))?)\s*:?\s+(.+)$/i);
+  if(m&&!/,/.test(m[2])){const it=[...m[2].matchAll(/(.+?)\s+[x×]\s*(\d+(?:\s*\/\s*side)?(?:\s*(?:min|sec|s))?)(?=\s|$)/gi)];
+    if(it.length>=2){out.push(m[1]);it.forEach(x=>out.push(x[1].trim()+' x '+x[2]));return out}}
+  const segs=[...t.matchAll(RUNSEG)];if(segs.length<2)return[line];
+  // a day name in front: "DAY 1 squat ..."
+  m=t.match(/^((?:day|week)\s*\d+(?:\s*(?:day)\s*\d+)?)\s+(?=\S)/i);let pre=t.slice(0,segs[0].index);
+  if(m&&pre.length>m[0].length){out.push(m[1].toUpperCase().replace(/^DAY/,'Day').replace(/^WEEK/,'Week'));pre=pre.slice(m[0].length)}
+  let[lead,name]=splitTail(pre);if(lead&&/[a-z]/i.test(lead))out.push(lead);   // "Tbrap bar 125" before the first exercise
+  if(!name)name=lead,lead='';
+  segs.forEach((sg,k)=>{const end=k+1<segs.length?segs[k+1].index:t.length;let after=t.slice(sg.index+sg[0].length,end);
+    const w=after.match(RUNW);let wt='';if(w){wt=w[1];after=after.slice(w[0].length)}
+    let note='',next='';if(k+1<segs.length)[note,next]=splitTail(after);else note=after.trim();
+    out.push(name.trim()+' -- '+sg[1].replace(/\s+/g,'')+(wt?' -- '+wt:'')+(note?' -- '+note:''));name=next});
+  return out}
 function csvCells(t){const c=[];let cur='',q=false;for(const ch of t){if(ch==='"'){q=!q;continue}if(ch===','&&!q){c.push(cur.trim());cur='';continue}cur+=ch}c.push(cur.trim());return c}
 function prepText(text){const out=[];let cols=null,csv=null;
-  const lines=String(text||'').replace(/\r/g,'').replace(/(\d)\s*[–—]\s*(\d)/g,'$1-$2').split('\n');
+  const lines=String(text||'').replace(/\r/g,'').replace(/(\d)\s*[–—]\s*(\d)/g,'$1-$2').split('\n').flatMap(x=>/\|/.test(x)?[x]:splitRunOn(x));
   for(const raw of lines){let t=raw.trim();
     // CSV: "Exercise,Sets,Reps,Weight" header then rows
     if((t.match(/,/g)||[]).length>=2&&!/\|/.test(t)){const c=csvCells(t),low=c.map(x=>x.toLowerCase());
@@ -825,6 +848,8 @@ function prepLine(t){const R={kind:'line',l:t,notes:[]};
   // "6 rounds, 20s on / 30s off" -> 6 timed sets with 30s rest
   hm=l.match(/^(.*?)[:\s-]+(\d+)\s*(?:rounds?|sets?|x)\s*,?\s*(\d+)\s*(s|sec|secs|seconds)\s*on\s*\/?\s*(\d+)\s*(s|sec|secs|seconds)\s*off\s*$/i);
   if(hm){R.l=hm[1].trim()+' '+hm[2]+'x'+hm[3]+'s';R.notes.push(hm[3]+'s on / '+hm[5]+'s off');R.rest=+hm[5];R.hasSets=true;if(/^(row|rowing|rower|erg)$/i.test(hm[1].replace(/^([A-Za-z]?\d+[a-e]?[.):])\s*/,'').trim()))R.rename='Rowing Machine';return R}
+  hm=l.match(/^(.*?[A-Za-z][^\d]*?)\s+(\d{1,3})\s+(\d+(?:\.\d+)?)\s*(lbs?|kg)\s*$/i);if(hm)l=hm[1].trim()+' x '+hm[2]+' @ '+hm[3];
+  else{hm=l.match(/^((?:[A-Za-z]?\d+[.)]\s*)?[A-Za-z][A-Za-z '\-\/]*?)\s+(\d{2,4}(?:\.\d+)?)\s*(lbs?|kg|#)?\s*$/i);if(hm&&+hm[2]>=20)l=hm[1].trim()+' @ '+hm[2]}
   // Weights by percent or RPE are notes, not pounds.
   l=l.replace(/@?\s*(\d+(?:\.\d+)?)\s*%\s*(?:of\s*)?(1\s*rm|max|e1rm|tm)?/i,(x,a,b)=>{R.notes.push(a+'%'+(b?' '+b.replace(/\s/g,'').toUpperCase():' 1RM'));return' '});
   l=l.replace(/@\s*(?=(rpe|rir)\b)/i,'');
@@ -1550,7 +1575,7 @@ const HOW={};"Barbell Bench Press|Lie with eyes under the bar, feet flat, should
 function xKeyH(n){return(n||'').trim().toLowerCase()}
 // Trainer shorthand -> library names, so typed or pasted workouts still find their guide and demo.
 const LIBALIAS={'hamstring curl':'Seated Leg Curl','leg curl':'Seated Leg Curl','seated hamstring curl':'Seated Leg Curl','lying hamstring curl':'Lying Leg Curl',
-  'chest fly':'Cable Fly','dumbbell chest fly':'DB Fly','squat':'Back Squat','barbell squat':'Back Squat','calves':'Standing Calf Raise','calf':'Standing Calf Raise','tricep dips':'Triceps Dip','dips':'Chest Dip','dip':'Chest Dip','squats':'Back Squat','bench':'Bench Press','row':'Barbell Row','rows':'Barbell Row','curl':'DB Curl','curls':'DB Curl','lunges':'Walking Lunge','lunge':'Reverse Lunge','abduction machine':'Hip Abduction','abduction':'Hip Abduction','rower':'Rowing Machine','erg':'Rowing Machine','bike sprints':'Bike','sprints':'Bike','trx supported lunge':'Reverse Lunge','trx lunge':'Reverse Lunge','supported lunge':'Reverse Lunge','dumbbell fly':'DB Fly','db chest fly':'DB Fly','cable chest fly':'Cable Fly','fly':'Cable Fly','calf raise':'Standing Calf Raise','calf raises':'Standing Calf Raise',
+  'chest fly':'Cable Fly','dumbbell chest fly':'DB Fly','squat':'Back Squat','tricep push down':'Triceps Pushdown','triceps push down':'Triceps Pushdown','tricep pushdowns':'Triceps Pushdown','cat dog':'Cat-Cow','cat cow':'Cat-Cow','trap bar':'Trap Bar Deadlift','trapbar':'Trap Bar Deadlift','trap bar dl':'Trap Bar Deadlift','squat heels raised':'Heel-Elevated Goblet Squat','heels raised squat':'Heel-Elevated Goblet Squat','heel elevated squat':'Heel-Elevated Goblet Squat','heels elevated squat':'Heel-Elevated Goblet Squat','barbell squat':'Back Squat','calves':'Standing Calf Raise','calf':'Standing Calf Raise','tricep dips':'Triceps Dip','dips':'Chest Dip','dip':'Chest Dip','squats':'Back Squat','bench':'Bench Press','row':'Barbell Row','rows':'Barbell Row','curl':'DB Curl','curls':'DB Curl','lunges':'Walking Lunge','lunge':'Reverse Lunge','abduction machine':'Hip Abduction','abduction':'Hip Abduction','rower':'Rowing Machine','erg':'Rowing Machine','bike sprints':'Bike','sprints':'Bike','trx supported lunge':'Reverse Lunge','trx lunge':'Reverse Lunge','supported lunge':'Reverse Lunge','dumbbell fly':'DB Fly','db chest fly':'DB Fly','cable chest fly':'Cable Fly','fly':'Cable Fly','calf raise':'Standing Calf Raise','calf raises':'Standing Calf Raise',
   'crunch machine':'Ab Crunch Machine','machine crunch':'Ab Crunch Machine','ab machine':'Ab Crunch Machine','wrist ext':'Reverse Wrist Curl','wrist extension':'Reverse Wrist Curl',
   'reverse wrist curl':'Reverse Wrist Curl','tricep pushdown':'Triceps Pushdown','triceps rope pushdown':'Rope Pushdown','lat raise':'Lateral Raise','side raise':'Lateral Raise',
   'pulldown':'Lat Pulldown','leg ext':'Leg Extension','assault bike':'Air Bike','echo bike':'Air Bike','kettlebell swing':'KB Swing','kettlebell swings':'KB Swing','rower':'Rowing Machine','row machine':'Rowing Machine','erg':'Rowing Machine','skierg':'Ski Erg','pec stretch':'Doorway Chest Stretch','chest stretch':'Doorway Chest Stretch','figure 4 stretch':'Figure-4 Glute Stretch','figure four stretch':'Figure-4 Glute Stretch','figure 4':'Figure-4 Glute Stretch','lateral band walk':'Banded Lateral Walk','band walk':'Banded Lateral Walk','side band walk':'Banded Lateral Walk','suspension row':'TRX Row','ring row':'TRX Row','trx rows':'TRX Row','y raise':'Prone Y Raise','hip car':'Hip CARs','b stance rdl':'Kickstand RDL','staggered rdl':'Kickstand RDL','hip thrusts':'Hip Thrust','pull ups':'Pull-Up','chin ups':'Chin-Up','push ups':'Push-Up'};

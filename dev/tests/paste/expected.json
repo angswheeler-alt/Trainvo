@@ -1442,5 +1442,220 @@
     ]
    ]
   }
+ ],
+ "run_on_lines": [
+  {
+   "n": "Day 1",
+   "w": [
+    "Cat-cow|10",
+    "Hip circles|10 each side",
+    "Shoulder rolls|10",
+    "Ankle circles|10 each side"
+   ],
+   "c": [
+    "Hip flexor stretch",
+    "Hamstring stretch",
+    "Chest opener",
+    "Diaphragmatic breathing|5 min"
+   ],
+   "x": [
+    [
+     "Squat heels raised",
+     "r",
+     3,
+     "35x12,35x12,35x12",
+     "",
+     "",
+     "",
+     ""
+    ],
+    [
+     "Step-up",
+     "r",
+     3,
+     "10x10,10x10,10x10",
+     "per side, each hand",
+     "",
+     "",
+     ""
+    ],
+    [
+     "Glute bridge",
+     "r",
+     3,
+     "x12,x12,x12",
+     "Bodyweight",
+     "",
+     "",
+     ""
+    ],
+    [
+     "Incline press machine",
+     "r",
+     3,
+     "15x10-12,15x10-12,15x10-12",
+     "incline bench 55",
+     "",
+     "",
+     ""
+    ],
+    [
+     "Seated cable row",
+     "r",
+     3,
+     "65x12,65x12,65x12",
+     "",
+     "",
+     "",
+     ""
+    ],
+    [
+     "Bird dog",
+     "r",
+     3,
+     "x8,x8,x8",
+     "Bodyweight, per side",
+     "",
+     "",
+     ""
+    ],
+    [
+     "Pallof press",
+     "r",
+     3,
+     "15x10,15x10,15x10",
+     "per side",
+     "",
+     "",
+     ""
+    ],
+    [
+     "Tricep push down",
+     "r",
+     3,
+     "15x10-12,15x10-12,15x10-12",
+     "",
+     "",
+     "",
+     ""
+    ]
+   ]
+  },
+  {
+   "n": "Day 2",
+   "w": [
+    "Cat-cow|10",
+    "Hip circles|10 each side",
+    "Shoulder rolls|10",
+    "Ankle circles|10 each side"
+   ],
+   "c": [
+    "Hip flexors",
+    "Hamstrings",
+    "Diaphragmatic breathing|5 min"
+   ],
+   "x": [
+    [
+     "Tbrap bar",
+     "r",
+     3,
+     "125x,125x,125x",
+     "",
+     "",
+     "",
+     "NOFIG"
+    ],
+    [
+     "Romanian deadlift",
+     "r",
+     3,
+     "45x10-12,45x10-12,45x10-12",
+     "",
+     "",
+     "",
+     ""
+    ],
+    [
+     "TRX supported lunge",
+     "r",
+     3,
+     "x8,x8,x8",
+     "Bodyweight, per side",
+     "",
+     "",
+     ""
+    ],
+    [
+     "Seated DB shoulder press",
+     "r",
+     3,
+     "15x10-12,15x10-12,15x10-12",
+     "",
+     "",
+     "",
+     ""
+    ],
+    [
+     "Lat pulldown",
+     "r",
+     3,
+     "70x12,70x12,70x12",
+     "",
+     "",
+     "",
+     ""
+    ],
+    [
+     "Face pull",
+     "r",
+     3,
+     "12x12-15,12x12-15,12x12-15",
+     "20",
+     "",
+     "",
+     ""
+    ],
+    [
+     "Single-leg glute bridge",
+     "r",
+     3,
+     "x10,x10,x10",
+     "Bodyweight, per side",
+     "",
+     "",
+     ""
+    ],
+    [
+     "Bicep curl",
+     "r",
+     3,
+     "12x12,12x12,12x12",
+     "12-15 lb",
+     "",
+     "",
+     ""
+    ],
+    [
+     "Bird dog",
+     "r",
+     3,
+     "x8,x8,x8",
+     "Bodyweight, per side",
+     "",
+     "",
+     ""
+    ],
+    [
+     "Cat dog",
+     "r",
+     3,
+     "8x16,8x16,8x16",
+     "",
+     "",
+     "",
+     ""
+    ]
+   ]
+  }
  ]
 }
